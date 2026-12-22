@@ -1,0 +1,12 @@
+{
+  "name": "Virtual Laboratoriya — UZ/RU",
+  "short_name": "VirtualLab",
+  "description": "Kimyo · Biologiya · Fizika — 3D virtual tajribalar. Maktab, abituriyent, talaba.",
+  "lang": "uz",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a101b",
+  "theme_color": "#0a101b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

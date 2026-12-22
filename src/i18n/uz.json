@@ -1,0 +1,250 @@
+{
+  "nav": {
+    "home": "Bosh sahifa",
+    "catalog": "Katalog",
+    "rating": "Reyting",
+    "teacher": "Oʻqituvchi",
+    "profile": "Profil",
+    "login": "Kirish",
+    "logout": "Chiqish"
+  },
+  "hero": {
+    "t1": "Laboratoriya endi",
+    "t2": "brauzeringizda",
+    "sub": "Real fizika, kimyo va biologiya — jonli simulyatsiyalar, ossillograf, xavfsizlik protokoli. Fanlarni xavfsiz oʻrganing.",
+    "cta": "Laboratoriyani ochish",
+    "cta2": "Katalogni koʻrish"
+  },
+  "tiers": {
+    "school": "Maktab",
+    "schoolD": "7–11-sinf laboratoriya ishlari.",
+    "abit": "Abituriyent",
+    "abitD": "DTM: sifat reaksiyalari va vaqtga qarshi testlar.",
+    "stud": "Talaba (OTM)",
+    "studD": "Chuqur tajribalar + avtomatik PDF hisobot."
+  },
+  "lab": {
+    "ctrl": "Boshqaruv",
+    "task": "Topshiriq",
+    "quiz": "Yakuniy testlar",
+    "gauges": "Jonli ko'rsatkichlar",
+    "why": "Nega bunday yuz bergadi?",
+    "whyEmpty": "Tajribani boshlang — har bir hodisa ilmiy qonun bilan izohlanadi."
+  },
+  "safety": {
+    "goggles": "Himoya koʻzoynagi",
+    "gloves": "Himoya qo'lqoplari",
+    "coat": "Laboratoriya xalati",
+    "safetyOn": "Xavfsizlik protokoli bajarildi",
+    "safetyOff": "Xavfsizlik protokoli buzildi",
+    "safetyRequired": "Tajriba uchun majburiy",
+    "handNo": "Qo'l bilan ushlash taqiqlanadi!",
+    "needCut": "Avval natriyni kesing",
+    "needTake": "Pinset bilan oling",
+    "noWater": "Suv yetarli emas (≥30 ml kerak)"
+  },
+  "tools": {
+    "cut": "Kesish",
+    "take": "Pinset bilan olish",
+    "drop": "Suvga tashlash",
+    "tongs": "Pinset",
+    "hand": "Qo'l",
+    "scalpel": "Skalpel",
+    "dropper": "Tomizgich",
+    "shield": "Himoya ekrani",
+    "lid": "Qopqoq",
+    "ff": "Fenolftalein",
+    "ui": "Universal"
+  },
+  "quiz": {
+    "q": "Savol",
+    "next": "Keyingi",
+    "seeRes": "Natijani koʻrish",
+    "right": "To'g'ri!",
+    "wrong": "Noto'g'ri",
+    "result": "Tajriba natijasi",
+    "proc": "Amaliy bajarish",
+    "qsc": "Test ballari",
+    "gA": "A'lo",
+    "gB": "Yaxshi",
+    "gC": "Qoniqarli",
+    "gD": "Yana urinib koʻring",
+    "ded": "Ball kesilishi",
+    "noErr": "Xatolar yo'q — xavfsizlik bajarildi ✓",
+    "pdf": "PDF hisobot",
+    "retry": "Qayta urinish"
+  },
+  "units": {
+    "water": "Suv hajmi",
+    "temp": "Suv harorati",
+    "mass": "Natriy massasi",
+    "ph": "pH",
+    "h2": "H₂ hajmi",
+    "time": "Vaqt"
+  },
+  "teacher": {
+    "title": "O'qituvchi kabineti",
+    "sub": "Vazifa yarating, natijalarni kuzating",
+    "newAssign": "Yangi vazifa",
+    "code": "Kod",
+    "titleLabel": "Sarlavha",
+    "mode": "Rejim",
+    "create": "Yaratish",
+    "assignments": "Vazifalar",
+    "results": "Natijalar",
+    "student": "O'quvchi",
+    "school": "Maktab",
+    "score": "Ball",
+    "labs": "Tajribalar",
+    "date": "Sana",
+    "delete": "O'chirish",
+    "undo": "Bekor qilish",
+    "saved": "Profilga saqlandi ✓",
+    "savedT": "O'qituvchi jadvaliga qo'shildi ✓"
+  },
+  "rating": {
+    "title": "Reyting",
+    "cols": {
+      "rank": "O'rin",
+      "name": "Ism",
+      "region": "Hudud",
+      "school": "Maktab",
+      "score": "Ball",
+      "labs": "Tajribalar"
+    }
+  },
+  "profile": {
+    "title": "Profil",
+    "guest": "Mehmon",
+    "name": "Ism",
+    "region": "Hudud",
+    "school": "Maktab",
+    "totalScore": "Jami ball",
+    "totalLabs": "Tajribalar soni",
+    "history": "Tarix",
+    "clear": "Tozalash"
+  },
+  "explanations": {
+    "hand": {
+      "uz": "Natriy suv bilan reaksiya berganda NaOH hosil qiladi. Teri namligi yetarli ekan, kuydirishka uchraydi.",
+      "ru": "Натрий с водой даёт NaOH. Влаги кожи достаточно для ожога.",
+      "law": "Na + H₂O → NaOH + ½H₂"
+    },
+    "noWater": {
+      "uz": "Kam suvda (≤30 ml) reaksiyaning issiqligi tezkor o'sib, portlash xavfi ortadi.",
+      "ru": "При малом объёме воды (≤30 мл) тепло быстро накапливается — риск взрыва.",
+      "law": "Q = m·c·ΔT; V↓ → ΔT↑"
+    },
+    "bigMass": {
+      "uz": "≥500 mg natriyda issiqlik tarqalmaydi — kulon portlashi (vapor pressure spike).",
+      "ru": "≥500 мг натрия — тепло не рассеивается, паровое давление резко растёт.",
+      "law": "P = nRT/V; Coulomb explosion"
+    },
+    "hotWater": {
+      "uz": "Issiq suv (Arrhenius): har +10°C ≈ 2× tezlashish. 60°C da 150mg ham xavfli.",
+      "ru": "Горячая вода (Аррениус): каждые +10°C ≈ ×2. При 60°C даже 150 мг опасно.",
+      "law": "k = A·e^(-Ea/RT)"
+    },
+    "safety": {
+      "uz": "Ko'zoynak, qo'lqop, xalat — NaOH sachrayishi va stiklo parchalaridan himoya qiladi.",
+      "ru": "Очки, перчатки, халат защищают от брызг NaOH и осколков стекла.",
+      "law": "PPE required (GOST 12.4.011)"
+    },
+    "lid": {
+      "uz": "Qopqoq bilan yopilgan idishda H₂ va buyor bosimi o'sib, sprengportlashga olib keladi.",
+      "ru": "В закрытой емкости H₂ и пар создают избыточное давление — взрыв.",
+      "law": "PV = nRT"
+    },
+    "melt": {
+      "uz": "Natriy 97.8°C da erib, yuzey kuchlanishi shaklida dumaloq shakl oladi.",
+      "ru": "Натрий плавится при 97.8°C, поверхностное натяжение делает его шаровидным.",
+      "law": "T_melt = 97.8°C"
+    },
+    "ignite": {
+      "uz": "Vodorod 300°C+ da alangalaydi, olov sariq (Na D-line 589 nm).",
+      "ru": "Водород воспламеняется при 300°C+, пламя жёлтое (Na D-линия 589 нм).",
+      "law": "2H₂ + O₂ → 2H₂O"
+    }
+  },
+  "quizQuestions": [
+    {
+      "q": { "uz": "2Na + 2H₂O reaksiyasida qaysi gaz ajraladi?", "ru": "Какой газ выделяется при 2Na + 2H₂O?" },
+      "options": [
+        { "uz": "O₂", "ru": "O₂" },
+        { "uz": "H₂", "ru": "H₂" },
+        { "uz": "Cl₂", "ru": "Cl₂" },
+        { "uz": "CO₂", "ru": "CO₂" }
+      ],
+      "correct": 1,
+      "explanation": { "uz": "Ishqoriy metallar suv bilan reaksiya berganda vodorod ajraladi.", "ru": "Щёлочные металлы с водой дают водород." }
+    },
+    {
+      "q": { "uz": "Fenolftalein qaysi pH da pushti bo'ladi?", "ru": "При каком pH фенолфталеин розовеет?" },
+      "options": [
+        { "uz": "pH < 7", "ru": "pH < 7" },
+        { "uz": "pH > 8.2", "ru": "pH > 8.2" },
+        { "uz": "pH = 7", "ru": "pH = 7" },
+        { "uz": "pH < 3", "ru": "pH < 3" }
+      ],
+      "correct": 1,
+      "explanation": { "uz": "Fenolftalein pH 8.2 dan yuqorida pushti rangga o'tadi.", "ru": "Фенолфталеин переходит в розовый при pH > 8.2." }
+    },
+    {
+      "q": { "uz": "Natriy erish harorati qancha?", "ru": "Температура плавления натрия?" },
+      "options": [
+        { "uz": "97.8°C", "ru": "97.8°C" },
+        { "uz": "120°C", "ru": "120°C" },
+        { "uz": "65°C", "ru": "65°C" },
+        { "uz": "200°C", "ru": "200°C" }
+      ],
+      "correct": 0,
+      "explanation": { "uz": "Natriy erish nuqtasi 97.8°C ga teng.", "ru": "Температура плавления натрия — 97.8°C." }
+    },
+    {
+      "q": { "uz": "Qaysi xavfsizlik vositasi majburiy emas?", "ru": "Какое СИЗ НЕ обязательно?" },
+      "options": [
+        { "uz": "Ko'zoynak", "ru": "Очки" },
+        { "uz": "Qo'lqop", "ru": "Перчатки" },
+        { "uz": "Xalat", "ru": "Халат" },
+        { "uz": "Respirator", "ru": "Респиратор" }
+      ],
+      "correct": 3,
+      "explanation": { "uz": "Respirator bu tajriba uchun majburiy emas.", "ru": "Респиратор не обязателен для этого опыта." }
+    },
+    {
+      "q": { "uz": "Reaksiyaning termo effekti (ΔH) qancha?", "ru": "Тепловой эффект реакции (ΔH)?" },
+      "options": [
+        { "uz": "−184 kJ/mol", "ru": "−184 кДж/моль" },
+        { "uz": "−286 kJ/mol", "ru": "−286 кДж/моль" },
+        { "uz": "−92 kJ/mol", "ru": "−92 кДж/моль" },
+        { "uz": "−393 kJ/mol", "ru": "−393 кДж/моль" }
+      ],
+      "correct": 0,
+      "explanation": { "uz": "2Na + 2H₂O → 2NaOH + H₂ ΔH = −184 kJ/mol (1 mol Na uchun).", "ru": "2Na + 2H₂O → 2NaOH + H₂ ΔH = −184 кДж/моль (на 1 моль Na)." }
+    }
+  ],
+  "common": {
+    "free": "Erkin",
+    "exam": "Imtihon",
+    "back": "Orqaga",
+    "reset": "Qayta boshlash",
+    "finish": "Yakunlash",
+    "open": "Ochish",
+    "soon": "Tez orada",
+    "student": "O'quvchi",
+    "teacher": "O'qituvchi",
+    "demoS": "Demo: o'quvchi",
+    "demoT": "Demo: o'qituvchi",
+    "chem": "Kimyo",
+    "bio": "Biologiya",
+    "phys": "Fizika",
+    "timeUp": "Vaqt tugadi!",
+    "resetDone": "Qayta boshlandi",
+    "rnd": "Tasodifiy",
+    "png": "PNG",
+    "soundOn": "Ovoz yoqildi",
+    "soundOff": "Ovoz o'chirildi",
+    "langUz": "O'zbek",
+    "langRu": "Rus"
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "nav": {
+    "home": "Главная",
+    "catalog": "Каталог",
+    "rating": "Рейтинг",
+    "teacher": "Учителю",
+    "profile": "Профиль",
+    "login": "Войти",
+    "logout": "Выйти"
+  },
+  "hero": {
+    "t1": "Лаборатория теперь",
+    "t2": "в вашем браузере",
+    "sub": "Реальная физика, химия и биология — живые симуляции, осциллограф, протокол безопасности. Изучайте науки безопасно.",
+    "cta": "Открыть лабораторию",
+    "cta2": "Смотреть каталог"
+  },
+  "tiers": {
+    "school": "Школа",
+    "schoolD": "Лабораторные 7–11 классов.",
+    "abit": "Абитуриент",
+    "abitD": "ДТМ: качественные реакции и тесты на время.",
+    "stud": "Студент (вуз)",
+    "studD": "Углублённые опыты + PDF-отчёт."
+  },
+  "lab": {
+    "ctrl": "Управление",
+    "task": "Задание",
+    "quiz": "Итоговые тесты",
+    "gauges": "Живые показатели",
+    "why": "Почему так произошло?",
+    "whyEmpty": "Начните опыт — каждое явление объясняется законом."
+  },
+  "safety": {
+    "goggles": "Защитные очки",
+    "gloves": "Защитные перчатки",
+    "coat": "Лабораторный халат",
+    "safetyOn": "Протокол безопасности соблюдён",
+    "safetyOff": "Протокол безопасности нарушен",
+    "safetyRequired": "Обязательно для опыта",
+    "handNo": "Брать руками запрещено!",
+    "needCut": "Сначала отрежьте натрий",
+    "needTake": "Возьмите пинцетом",
+    "noWater": "Мало воды (≥30 мл нужно)"
+  },
+  "tools": {
+    "cut": "Отрезать",
+    "take": "Взять пинцетом",
+    "drop": "Бросить в воду",
+    "tongs": "Пинцет",
+    "hand": "Рука",
+    "scalpel": "Скальпель",
+    "dropper": "Капельница",
+    "shield": "Защитный экран",
+    "lid": "Крышка",
+    "ff": "Фенолфталеин",
+    "ui": "Универсальный"
+  },
+  "quiz": {
+    "q": "Вопрос",
+    "next": "Далее",
+    "seeRes": "Смотреть результат",
+    "right": "Верно!",
+    "wrong": "Неверно",
+    "result": "Результат опыта",
+    "proc": "Практика",
+    "qsc": "Баллы за тест",
+    "gA": "Отлично",
+    "gB": "Хорошо",
+    "gC": "Удовлетворительно",
+    "gD": "Попробуйте ещё",
+    "ded": "Снижения балла",
+    "noErr": "Ошибок нет — безопасность соблюдена ✓",
+    "pdf": "PDF-отчёт",
+    "retry": "Ещё раз"
+  },
+  "units": {
+    "water": "Объём воды",
+    "temp": "Температура воды",
+    "mass": "Масса натрия",
+    "ph": "pH",
+    "h2": "Объём H₂",
+    "time": "Время"
+  },
+  "teacher": {
+    "title": "Кабинет учителя",
+    "sub": "Создайте задание, следите за результатами",
+    "newAssign": "Новое задание",
+    "code": "Код",
+    "titleLabel": "Название",
+    "mode": "Режим",
+    "create": "Создать",
+    "assignments": "Задания",
+    "results": "Результаты",
+    "student": "Ученик",
+    "school": "Школа",
+    "score": "Балл",
+    "labs": "Опыты",
+    "date": "Дата",
+    "delete": "Удалить",
+    "undo": "Отмена",
+    "saved": "Сохранено в профиль ✓",
+    "savedT": "Добавлено в таблицу учителя ✓"
+  },
+  "rating": {
+    "title": "Рейтинг",
+    "cols": {
+      "rank": "Место",
+      "name": "Имя",
+      "region": "Регион",
+      "school": "Школа",
+      "score": "Балл",
+      "labs": "Опыты"
+    }
+  },
+  "profile": {
+    "title": "Профиль",
+    "guest": "Гость",
+    "name": "Имя",
+    "region": "Регион",
+    "school": "Школа",
+    "totalScore": "Сумма баллов",
+    "totalLabs": "Кол-во опытов",
+    "history": "История",
+    "clear": "Очистить"
+  },
+  "explanations": {
+    "hand": {
+      "uz": "Natriy suv bilan reaksiya berganda NaOH hosil qiladi. Teri namligi yetarli ekan, kuydirishka uchraydi.",
+      "ru": "Натрий с водой даёт NaOH. Влаги кожи достаточно для ожога.",
+      "law": "Na + H₂O → NaOH + ½H₂"
+    },
+    "noWater": {
+      "uz": "Kam suvda (≤30 ml) reaksiyaning issiqligi tezkor o'sib, portlash xavfi ortadi.",
+      "ru": "При малом объёме воды (≤30 мл) тепло быстро накапливается — риск взрыва.",
+      "law": "Q = m·c·ΔT; V↓ → ΔT↑"
+    },
+    "bigMass": {
+      "uz": "≥500 mg natriyda issiqlik tarqalmaydi — kulon portlashi (vapor pressure spike).",
+      "ru": "≥500 мг натрия — тепло не рассеивается, паровое давление резко растёт.",
+      "law": "P = nRT/V; Coulomb explosion"
+    },
+    "hotWater": {
+      "uz": "Issiq suv (Arrhenius): har +10°C ≈ 2× tezlashish. 60°C da 150mg ham xavfli.",
+      "ru": "Горячая вода (Аррениус): каждые +10°C ≈ ×2. При 60°C даже 150 мг опасно.",
+      "law": "k = A·e^(-Ea/RT)"
+    },
+    "safety": {
+      "uz": "Ko'zoynak, qo'lqop, xalat — NaOH sachrayishi va stiklo parchalaridan himoya qiladi.",
+      "ru": "Очки, перчатки, халат защищают от брызг NaOH и осколков стекла.",
+      "law": "PPE required (GOST 12.4.011)"
+    },
+    "lid": {
+      "uz": "Qopqoq bilan yopilgan idishda H₂ va buyor bosimi o'sib, sprengportlashga olib keladi.",
+      "ru": "В закрытой емкости H₂ и пар создают избыточное давление — взрыв.",
+      "law": "PV = nRT"
+    },
+    "melt": {
+      "uz": "Natriy 97.8°C da erib, yuzey kuchlanishi shaklida dumaloq shakl oladi.",
+      "ru": "Натрий плавится при 97.8°C, поверхностное натяжение делает его шаровидным.",
+      "law": "T_melt = 97.8°C"
+    },
+    "ignite": {
+      "uz": "Vodorod 300°C+ da alangalaydi, olov sariq (Na D-line 589 nm).",
+      "ru": "Водород воспламеняется при 300°C+, пламя жёлтое (Na D-линия 589 нм).",
+      "law": "2H₂ + O₂ → 2H₂O"
+    }
+  },
+  "quizQuestions": [
+    {
+      "q": { "uz": "2Na + 2H₂O reaksiyasida qaysi gaz ajraladi?", "ru": "Какой газ выделяется при 2Na + 2H₂O?" },
+      "options": [
+        { "uz": "O₂", "ru": "O₂" },
+        { "uz": "H₂", "ru": "H₂" },
+        { "uz": "Cl₂", "ru": "Cl₂" },
+        { "uz": "CO₂", "ru": "CO₂" }
+      ],
+      "correct": 1,
+      "explanation": { "uz": "Ishqoriy metallar suv bilan reaksiya berganda vodorod ajraladi.", "ru": "Щёлочные металлы с водой дают водород." }
+    },
+    {
+      "q": { "uz": "Fenolftalein qaysi pH da pushti bo'ladi?", "ru": "При каком pH фенолфталеин розовеет?" },
+      "options": [
+        { "uz": "pH < 7", "ru": "pH < 7" },
+        { "uz": "pH > 8.2", "ru": "pH > 8.2" },
+        { "uz": "pH = 7", "ru": "pH = 7" },
+        { "uz": "pH < 3", "ru": "pH < 3" }
+      ],
+      "correct": 1,
+      "explanation": { "uz": "Fenolftalein pH 8.2 dan yuqorida pushti rangga o'tadi.", "ru": "Фенолфталеин переходит в розовый при pH > 8.2." }
+    },
+    {
+      "q": { "uz": "Natriy erish harorati qancha?", "ru": "Температура плавления натрия?" },
+      "options": [
+        { "uz": "97.8°C", "ru": "97.8°C" },
+        { "uz": "120°C", "ru": "120°C" },
+        { "uz": "65°C", "ru": "65°C" },
+        { "uz": "200°C", "ru": "200°C" }
+      ],
+      "correct": 0,
+      "explanation": { "uz": "Natriy erish nuqtasi 97.8°C ga teng.", "ru": "Температура плавления натрия — 97.8°C." }
+    },
+    {
+      "q": { "uz": "Qaysi xavfsizlik vositasi majburiy emas?", "ru": "Какое СИЗ НЕ обязательно?" },
+      "options": [
+        { "uz": "Ko'zoynak", "ru": "Очки" },
+        { "uz": "Qo'lqop", "ru": "Перчатки" },
+        { "uz": "Xalat", "ru": "Халат" },
+        { "uz": "Respirator", "ru": "Респиратор" }
+      ],
+      "correct": 3,
+      "explanation": { "uz": "Respirator bu tajriba uchun majburiy emas.", "ru": "Респиратор не обязателен для этого опыта." }
+    },
+    {
+      "q": { "uz": "Reaksiyaning termo effekti (ΔH) qancha?", "ru": "Тепловой эффект реакции (ΔH)?" },
+      "options": [
+        { "uz": "−184 kJ/mol", "ru": "−184 кДж/моль" },
+        { "uz": "−286 kJ/mol", "ru": "−286 кДж/моль" },
+        { "uz": "−92 kJ/mol", "ru": "−92 кДж/моль" },
+        { "uz": "−393 kJ/mol", "ru": "−393 кДж/моль" }
+      ],
+      "correct": 0,
+      "explanation": { "uz": "2Na + 2H₂O → 2NaOH + H₂ ΔH = −184 kJ/mol (1 mol Na uchun).", "ru": "2Na + 2H₂O → 2NaOH + H₂ ΔH = −184 кДж/моль (на 1 моль Na)." }
+    }
+  ],
+  "common": {
+    "free": "Свободный",
+    "exam": "Экзамен",
+    "back": "Назад",
+    "reset": "Заново",
+    "finish": "Завершить",
+    "open": "Открыть",
+    "soon": "Скоро",
+    "student": "Ученик",
+    "teacher": "Учитель",
+    "demoS": "Демо: ученик",
+    "demoT": "Демо: учитель",
+    "chem": "Химия",
+    "bio": "Биология",
+    "phys": "Физика",
+    "timeUp": "Время вышло!",
+    "resetDone": "Начато заново",
+    "rnd": "Случайно",
+    "png": "PNG",
+    "soundOn": "Звук включён",
+    "soundOff": "Звук выключен",
+    "langUz": "Узбекский",
+    "langRu": "Русский"
+  }
+}

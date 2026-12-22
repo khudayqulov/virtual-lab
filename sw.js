@@ -1,0 +1,72 @@
+const prefix = 'virtual-lab-' + self.registration.scope + '-';
+const version = prefix + 'd3d55010281f';
+const files = [
+  "./",
+  "./assets/atlas.png",
+  "./assets/bench.jpg",
+  "./assets/fonts/inter-cyrillic-wght-normal.woff2",
+  "./assets/fonts/inter-latin-wght-normal.woff2",
+  "./assets/fonts/jetbrains-mono-latin-wght-normal.woff2",
+  "./assets/icons.svg",
+  "./assets/lab.png",
+  "./assets/pbr/metal_diff.jpg",
+  "./assets/pbr/metal_nor_gl.jpg",
+  "./assets/pbr/metal_rough.jpg",
+  "./assets/pbr/stone_diff.jpg",
+  "./assets/pbr/stone_nor_gl.jpg",
+  "./assets/pbr/stone_rough.jpg",
+  "./assets/studio_small_08_1k.hdr",
+  "./icon.svg",
+  "./index.html",
+  "./lib/jspdf.umd.min.js",
+  "./lib/three.js",
+  "./manifest.webmanifest",
+  "./src/core/AudioEngine.js",
+  "./src/core/ChemEngine.js",
+  "./src/core/Experiments.js",
+  "./src/core/PDFGenerator.js",
+  "./src/core/Storage.js",
+  "./src/graphics/Anatomy.js",
+  "./src/graphics/Glassware.js",
+  "./src/graphics/Physics.js",
+  "./src/graphics/Renderer.js",
+  "./src/graphics/Studio.js",
+  "./src/i18n/index.js",
+  "./src/i18n/ru.json",
+  "./src/i18n/uz.json",
+  "./src/main.js",
+  "./src/styles/app.css",
+  "./src/ui/AppShell.js",
+  "./src/ui/ControlPanel.js",
+  "./src/ui/InfoPanel.js",
+  "./src/ui/Laboratory.js",
+  "./src/ui/PDFModal.js",
+  "./src/ui/QuizModal.js",
+  "./src/ui/TeacherPanel.js"
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(version);
+    await cache.addAll(files.map(path => new Request(path, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const stale = (await caches.keys()).filter(name => name !== version && name.startsWith(prefix));
+    await Promise.all(stale.map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(version);
+    const response = await cache.match(request, { ignoreSearch: true });
+    return response || fetch(request);
+  })());
+});
