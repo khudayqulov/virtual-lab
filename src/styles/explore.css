@@ -643,3 +643,218 @@
     line-height: 1.5;
   }
 }
+.workbench {
+  align-items: start;
+}
+.workbench .viewer {
+  gap: 12px;
+}
+.workbench .stage:not(:fullscreen, .wide) {
+  flex: none;
+  height: clamp(405px, 35vw, 605px);
+  min-height: 0;
+}
+.workbench .stage.hands #lab-canvas {
+  touch-action: none;
+  object-fit: fill;
+  cursor: grab;
+  user-select: none;
+}
+.stage.hands #lab-canvas:active {
+  cursor: grabbing;
+}
+.stage.hands .zoom {
+  bottom: 12px;
+  top: auto;
+  right: 12px;
+  flex-direction: row;
+  transform: none;
+}
+.stage.hands .zoom button {
+  width: 34px;
+  height: 34px;
+}
+.desk-hint,
+.desk-tip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  color: #f2fffc;
+  box-shadow: 0 5px 25px #0003;
+}
+.desk-hint {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -45%);
+  border: 1px dashed #8ccdc8a3;
+  background: #0b2334ad;
+  backdrop-filter: blur(9px);
+  border-radius: 18px;
+  width: min(77%, 300px);
+  padding: 20px 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.desk-hint strong {
+  font-size: 19px;
+}
+.desk-hint svg {
+  color: #74f2d2;
+}
+.desk-tip {
+  font-size: 12px;
+  transform: translateX(-50%);
+  background: linear-gradient(to right, #10645a var(--mix), #081822ed var(--mix));
+  border: 1px solid #6edeca99;
+  padding: 7px 12px;
+  max-width: 180px;
+  line-height: 1.3;
+  text-align: center;
+  border-radius: 10px;
+}
+.worktray {
+  border: 1px solid #293c4f;
+  background: linear-gradient(145deg, #172538, #101b2b);
+  border-radius: 16px;
+  padding: 13px;
+  user-select: none;
+}
+.desk-heading,
+.desk-heading strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk-heading {
+  justify-content: space-between;
+  margin: 0 2px 10px;
+}
+.desk-heading strong {
+  font-size: 14px;
+}
+.desk-heading span {
+  font-size: 12px;
+  text-align: right;
+  line-height: 1.35;
+  color: #bacfda;
+}
+.desk-heading svg,
+.rack button.on-table {
+  color: var(--mint);
+}
+.rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(82px, 100%), 1fr));
+  gap: 7px;
+}
+.rack button {
+  position: relative;
+  min-width: 0;
+  padding: 9px 3px;
+  font-size: 12px;
+  line-height: 1.2;
+  min-height: 63px;
+  flex-direction: column;
+  gap: 6px;
+  touch-action: none;
+  cursor: grab;
+  overflow-wrap: anywhere;
+  border-radius: 11px;
+  color: #e4edf7;
+  background: #1e3044;
+  -webkit-touch-callout: none;
+}
+.rack button:active {
+  cursor: grabbing;
+}
+.rack button.on-table {
+  background: #123234;
+  border-color: #225956;
+}
+.rack button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--mint);
+  border-color: var(--mint);
+}
+.workbench .control {
+  min-width: 0;
+}
+@media (max-width: 950px) {
+  .workbench .stage:not(:fullscreen, .wide) {
+    height: clamp(265px, 75vw, 440px);
+    min-height: 0;
+  }
+  .rack {
+    grid-template-columns: repeat(auto-fit, minmax(min(73px, 100%), 1fr));
+  }
+  .worktray {
+    padding: 10px;
+  }
+  .rack button {
+    min-height: 55px;
+    font-size: 11px;
+    padding: 6px 3px;
+  }
+  .desk-heading span {
+    font-size: 11px;
+  }
+  .desk-heading strong {
+    font-size: 13px;
+  }
+  .workspace.workbench .stage.hands .zoom button {
+    width: 31px;
+    height: 31px;
+    min-height: 31px;
+  }
+  .workbench .desk-hint {
+    padding: 14px;
+    gap: 4px;
+  }
+}
+.worktray {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .rack:has(button:nth-child(5)):not(:has(button:nth-child(7))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rack:has(button:nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .workbench .desk-heading {
+    min-height: 30px;
+  }
+  .rack button {
+    padding-inline: 2px;
+  }
+}
+.workbench .viewer:is(:fullscreen, .wide) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  padding: 10px;
+  background: var(--ink);
+  overflow: auto;
+}
+.workbench .viewer.wide {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+.workbench .viewer:is(:fullscreen, .wide) .stage {
+  flex: 1;
+  min-height: 220px;
+  aspect-ratio: auto;
+}
+.workbench .viewer:is(:fullscreen, .wide) :is(.readings, #curve) {
+  display: none;
+}
+.workbench .viewer:is(:fullscreen, .wide) .worktray {
+  flex: none;
+}

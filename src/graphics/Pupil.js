@@ -1,8 +1,10 @@
 import { pupilSize } from '../core/Workshop.js';
 
+import { FlatDesk } from './FlatDesk.js';
 export class Pupil {
   constructor(canvas) {
     this.canvas = canvas;
+    this.flatDesk = new FlatDesk(this);
     this.ctx = canvas.getContext('2d');
     canvas.width = 1220;
     canvas.height = 810;
@@ -81,6 +83,12 @@ export class Pupil {
       }
       c.fillText('mm', 0, 40);
       c.restore();
+    }
+    if (s.desk) {
+      c.restore();
+      this.flatDesk.draw();
+      this.afterDraw?.();
+      return;
     }
     const distance = s.params.distance;
     const x = 171 + distance * 0.57;

@@ -1,5 +1,5 @@
 import * as T from '../../lib/three.js';
-import { mount, mesh, solid, cylinder, ring, path, box, lathe, print } from './Glassware.js';
+import { part, mount, mesh, solid, cylinder, ring, path, box, lathe, print } from './Glassware.js';
 
 export function circuit(objects, mat) {
   const black = solid(0x18232b),
@@ -32,10 +32,11 @@ export function circuit(objects, mat) {
     [0, 1.63, 0],
     [0.39, 1.37, 0],
   ]);
-  box(objects, mat.steel, 1.65, 1.43, 1.48, 0.06, -2.48, 0.73, -0.6);
-  box(objects, black, 1.45, 0.6, 0.07, 0.04, -2.48, 1.045, 0.16);
+  const source = part(objects, 'source', -2.48, -0.6);
+  box(source, mat.steel, 1.65, 1.43, 1.48, 0.06, -2.48, 0.73, -0.6);
+  box(source, black, 1.45, 0.6, 0.07, 0.04, -2.48, 1.045, 0.16);
   const display = mesh(
-    objects,
+    source,
     new T.PlaneGeometry(1.27, 0.51),
     new T.MeshBasicMaterial(),
     -2.48,
@@ -45,13 +46,15 @@ export function circuit(objects, mat) {
   const wires = [];
   const leads = [];
   const panel = mount(objects, new T.Group(), 2, 0, 0.25);
+  part(objects, 'switch', 2, 0.25, panel);
+  const staticCable = part(objects, 'shelf', 0, 0);
   box(panel, mat.steel, 1.24, 0.27, 1, 0.07, 0, 0.15, 0);
   box(panel, black, 0.65, 0.1, 0.79, 0.05, 0, 0.28, 0);
   const rocker = box(panel, red, 0.55, 0.13, 0.66, 0.04, 0, 0.36, 0);
   box(rocker, solid(0xffffff), 0.03, 0.012, 0.14, 0.003, 0, 0.066, -0.16);
   ring(rocker, solid(0xffffff), 0.065, 0.012, 0, 0.066, 0.145);
   for (const k of [-1, 1]) {
-    path(objects, black, 0.031, [
+    path(staticCable, black, 0.031, [
       [k * 0.22 + 2, 0.13, -0.21],
       [k * 0.25 + 2, 0.045, -0.73],
       [1.43, 0.045, -0.86 + k * 0.12],
@@ -61,14 +64,14 @@ export function circuit(objects, mat) {
   for (const k of [-1, 1]) {
     const color = k === 1 ? red : black;
     const x = -2.48 + k * 0.44;
-    const jack = cylinder(objects, color, 0.117, 0.16, x, 0.39, 0.22);
+    const jack = cylinder(source, color, 0.117, 0.16, x, 0.39, 0.22);
     jack.rotation.x = Math.PI / 2;
-    const socket = cylinder(objects, black, 0.06, 0.164, x, 0.39, 0.22);
+    const socket = cylinder(source, black, 0.06, 0.164, x, 0.39, 0.22);
     socket.rotation.x = Math.PI / 2;
-    box(objects, solid(0xffffff), 0.17, 0.028, 0.013, 0.005, x, 0.625, 0.15);
-    if (k > 0) box(objects, solid(0xffffff), 0.028, 0.17, 0.013, 0.005, x, 0.625, 0.15);
+    box(source, solid(0xffffff), 0.17, 0.028, 0.013, 0.005, x, 0.625, 0.15);
+    if (k > 0) box(source, solid(0xffffff), 0.028, 0.17, 0.013, 0.005, x, 0.625, 0.15);
     cylinder(objects, color, 0.104, 0.17, k * 0.64, 0.16, 0.73);
-    const lead = path(objects, color, 0.044, [
+    const lead = path(staticCable, color, 0.044, [
       [x, 0.39, 0.16],
       [x, 0.35, 0.49],
       [x + 0.13, 0.078, 1.18],
@@ -183,6 +186,8 @@ export function gas(objects, mat) {
     dots.material.color
       .set(0x12aec4)
       .lerp(new T.Color(0xf07636), Math.max(0, (state.params.kelvin - 300) / 500));
+    piston.visible = !state.desk || seal > 0;
+    piston.userData.grab = 'piston';
     piston.position.y = 0.25 + height;
     const distance = Math.max(0, (state.travel || 0) - last);
     last = state.travel || 0;

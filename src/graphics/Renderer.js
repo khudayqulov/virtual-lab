@@ -1,4 +1,5 @@
 import * as T from '../../lib/three.js';
+import { DeskScene } from './DeskScene.js';
 import { addStudio, ContactShadows, materials, SelectiveBloom } from './Studio.js';
 import { chemistry, mesh, mount, path } from './Glassware.js';
 
@@ -110,7 +111,9 @@ export class Renderer {
     this.update = (build || chemistry)(objects, mat, id === 'titration');
     this.update(state);
     this.emit = emitters(this.fx, id);
-    this.scene.add(...ContactShadows(this.gl, objects), objects);
+    const shadows = ContactShadows(this.gl, objects);
+    this.scene.add(...shadows, objects);
+    this.deskScene = new DeskScene(objects, shadows, mat, id, this.scene);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(this.canvas);
     this.state = state;
@@ -136,13 +139,33 @@ export class Renderer {
   }
   draw() {
     if (!this.state || this.disposed) return;
-    const point = this.update(this.state);
+    const d = this.state.desk;
+    const hand = d?.held?.motion;
+    const s = hand ? Object.assign(Object.create(this.state), { motion: hand }) : this.state;
+    const point = this.update(s);
+    this.deskScene.update(s);
+    this.fx.position.copy(this.deskScene.body.position);
     const cam = this.camera;
     cam.position.set(9 * Math.sin(this.yaw), 3.72 + this.pitch, 9 * Math.cos(this.yaw));
     cam.lookAt(0, this.titration ? 2.41 : 1.2, 0);
     cam.zoom = this.zoom * (this.titration ? 0.68 : 1) * Math.min(1, cam.aspect / 1.52);
+    if (d) {
+      const angle = 0.65 + this.pitch * 0.16,
+        dist = 14.7,
+        flat = dist * Math.cos(angle);
+      const focus = this.titration ? 1.81 : 0.7;
+      cam.position.set(
+        flat * Math.sin(this.yaw),
+        focus + dist * Math.sin(angle),
+        flat * Math.cos(this.yaw),
+      );
+      cam.lookAt(0, focus, 0);
+      cam.zoom = this.zoom * Math.min(this.titration ? 0.777 : 1.12, cam.aspect * 0.704);
+    }
     cam.updateProjectionMatrix();
     const view = [
+      d?.version,
+      d?.held ? Math.floor(performance.now() / 125) : '',
       cam.aspect,
       cam.zoom,
       this.yaw,
@@ -170,7 +193,7 @@ export class Renderer {
         ]),
     ].join('/');
     if (view !== this.lastView) {
-      this.reflect(this.gl, cam, this.titration ? 2.41 : 1.2);
+      this.reflect(this.gl, cam, d ? (this.titration ? 1.81 : 0.7) : this.titration ? 2.41 : 1.2);
       this.lastView = view;
     }
     if (this.emit(this.state, point)) {

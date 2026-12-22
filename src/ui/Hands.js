@@ -1,0 +1,602 @@
+import { tr } from '../core/Experiments.js';
+import { freeAction, applyFree, needsPPE } from '../core/FreeMode.js';
+import {
+  startDesk,
+  assembly,
+  position,
+  onTable,
+  put,
+  pairs,
+  portion,
+  pourSpec,
+  stirring,
+  addStroke,
+  clamp,
+} from '../core/Desk.js';
+import { icon } from './AppShell.js';
+
+const title = (a) => tr(a.uz, a.ru);
+const instructions = () =>
+  tr('Asbobni stolga sudrang yoki ustiga bosing.', 'Перетащите инструмент на стол или нажмите на него.');
+const noTouch = (s) => s.motion || s.expired || s.broke || s.phase === 'react';
+const advice = {
+  dilution: [
+    'Dozatorni eritmaga, so‘ng stakanga olib boring. Suvni silindrda o‘lchang. Tayoqchani stakan ichida aylantiring.',
+    'Перенесите дозатор к раствору, затем к стакану. Отмерьте воду в цилиндре. Водите палочкой по кругу в стакане.',
+  ],
+  filtration: [
+    'Suv va qumni stakanga quying. Tayoqchani aylantiring. Voronka va filtrni qabul idishiga o‘rnating.',
+    'Добавьте воду и песок в стакан. Перемешайте круговыми движениями. Установите воронку и фильтр над приёмником.',
+  ],
+  titration: [
+    'Eritmalarni o‘z idishlariga olib boring. Byuretkani stakan ustida ushlab, porsiyani tanlang. Tayoqchani stakan ichida aylantiring.',
+    'Перенесите растворы в нужные сосуды. Задержите бюретку над стаканом для дозировки. Вращайте палочку в стакане.',
+  ],
+  'sodium-water': [
+    'Faqat virtual modelda ishlang. Suvni stakanga olib boring. Asbobni namuna ustiga, so‘ng belgilangan idishga suring.',
+    'Работайте только в модели. Перенесите воду к стакану. Подведите инструмент к образцу, затем к нужному сосуду.',
+  ],
+  'ohms-law': [
+    'Har bir simni avval manbaga, so‘ng lampochkaga olib boring. Kalitni bosing.',
+    'Перетащите каждый провод к источнику, затем к лампе. Нажмите на ключ.',
+  ],
+  'gas-pressure': [
+    'Ballonni silindrga olib boring, porshenni joylang va hajm belgisini yuqoriga yoki pastga suring.',
+    'Перенесите баллон к цилиндру, поставьте поршень и потяните метку объёма вверх или вниз.',
+  ],
+  pendulum: [
+    'Ip va sharchani shtativga olib boring. Sharchani chetga tortib qo‘yib yuboring. Vaqtni sekundomerga bosib o‘lchang.',
+    'Перетащите нить и шарик к штативу. Оттяните шарик в сторону и отпустите. Нажмите на секундомер для замера.',
+  ],
+  spring: [
+    'Prujina va shkalani shtativga olib boring. Yukni osing, yechish uchun stolga torting.',
+    'Установите пружину и линейку на штативе. Подвесьте груз. Потяните его на стол, чтобы снять.',
+  ],
+  breathing: [
+    'Qismlarni idishga olib boring. Membranani pastga torting yoki yig‘ilgan modelni bosing.',
+    'Перенесите детали к колбе. Потяните мембрану вниз или нажмите на собранную модель.',
+  ],
+  'human-heart': [
+    'Puls o‘lchagichni yurakka olib boring. Kameralarga bosib, ularning vazifasini ko‘ring.',
+    'Поднесите пульсометр к сердцу. Нажимайте на камеры, чтобы узнать их функции.',
+  ],
+  'frog-anatomy': [
+    'Lupani modelga olib boring va barmoq bilan yurgizing. Qatlamni almashtirish uchun qatlamlar asbobini bosing.',
+    'Поднесите лупу к модели и ведите пальцем. Нажмите на инструмент слоёв для смены слоя.',
+  ],
+  pupil: [
+    'Shkala va chiroqni ko‘z modeliga olib boring. Chiroqni yoqish yoki o‘chirish uchun ustiga bosing.',
+    'Поднесите шкалу и фонарь к модели глаза. Включайте и выключайте фонарь нажатием.',
+  ],
+};
+export function gestureAdvice(s) {
+  return tr(...advice[s.id]);
+}
+function tapped(s, key) {
+  switch (key) {
+    case 'lamp':
+    case 'switch':
+      return 'power';
+    case 'burette':
+      return 'dose';
+    case 'timer':
+      return 'stopWatch';
+    case 'stand':
+      return s.running ? 'halt' : s.setup.draw ? 'release' : 'draw';
+    case 'receiver':
+      return 'drain';
+    case 'chamber':
+      return 'toggle';
+    case 'sensor':
+      return 'toggle';
+    case 'jar':
+      return s.inhaling ? 'exhale' : 'inhale';
+    case 'lens':
+      return 'lens';
+    case 'layers':
+      return 'nextLayer';
+    case 'forceps':
+      return 'drop';
+    case 'light':
+      return s.setup.lightOn ? 'lightOff' : 'lightOn';
+  }
+}
+export class Hands {
+  constructor(lab, repaint) {
+    this.lab = lab;
+    this.repaint = repaint;
+    const $ = (sel) => lab.$(sel);
+    this.stage = $('.stage');
+    this.tray = $('.worktray');
+    this.canvas = lab.canvas;
+    this.hint = $('.desk-hint');
+    this.tip = $('.desk-tip');
+    this.abort = new AbortController();
+    const listen = (node, event, fn) => node.addEventListener(event, fn, { signal: this.abort.signal });
+    for (const node of [this.canvas, this.tray]) {
+      listen(node, 'pointerdown', (e) => this.down(e));
+      listen(node, 'pointermove', (e) => this.move(e));
+      listen(node, 'pointerup', (e) => this.end(e));
+      listen(node, 'pointercancel', (e) => this.cancel(e));
+      listen(node, 'lostpointercapture', (e) => this.cancel(e));
+    }
+    listen(window, 'blur', () => this.cancel());
+    listen(document, 'keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.cancel();
+        if (this.lab.state.desk) this.select(null);
+      }
+    });
+    listen(this.tray, 'click', (e) => {
+      const el = e.target.closest('[data-item]');
+      if (el && e.detail === 0) this.take(el.dataset.item);
+    });
+  }
+  get state() {
+    return this.lab.state;
+  }
+  get d() {
+    return this.state.desk;
+  }
+  get view() {
+    return this.lab.view;
+  }
+  get space() {
+    return this.view.flatDesk || this.view.deskScene;
+  }
+  get keys() {
+    return Object.keys(this.d.placed);
+  }
+  getItem(key) {
+    return this.d.kit.find((a) => a.key === key);
+  }
+  draw() {
+    if (!this.drawId)
+      this.drawId = requestAnimationFrame(() => {
+        this.drawId = null;
+        if (!this.lab.stopped) this.view?.draw();
+      });
+  }
+  render() {
+    const s = this.state;
+    const enabled = !!(s.free && this.view && this.lab.started && this.lab.ready);
+    this.stage.classList.toggle('hands', enabled);
+    this.stage.closest('.workspace').classList.toggle('workbench', enabled);
+    this.tray.hidden = !enabled;
+    this.hint.hidden = this.tip.hidden = true;
+    if (!enabled) {
+      this.abortDrag();
+      return;
+    }
+    startDesk(s);
+    const d = this.d;
+    const count = this.keys.length;
+    const help = needsPPE(s)
+      ? tr('Avval himoya vositalarini tanlang.', 'Сначала выберите средства защиты.')
+      : d.selected
+        ? this.help(d.selected)
+        : count
+          ? tr('Surish uchun asbobni ushlab torting.', 'Зажмите и перемещайте предмет.')
+          : instructions();
+    this.hint.hidden = !!count || !!d.held;
+    this.hint.innerHTML =
+      icon('hand', 28) + '<strong>' + tr('Ish stoli', 'Рабочий стол') + '</strong>' + instructions();
+    const signature = [
+      s.id,
+      count,
+      d.selected,
+      help,
+      !!noTouch(s),
+      title(d.kit[0]),
+      this.keys.join(),
+    ].join('|');
+    if (!d.held && signature !== this.signature) {
+      this.signature = signature;
+      this.tray.innerHTML = `<div class="desk-heading"><strong>${icon('layout-grid', 16)}${tr('Asboblar', 'Оснащение')}</strong><span role="status">${help}</span></div><div class="rack">${d.kit.map((a) => `<button data-item="${a.key}" title="${title(a)}" class="${d.placed[a.key] ? 'on-table' : ''}" aria-pressed="${d.selected === a.key}" ${noTouch(s) ? 'disabled' : ''}>${icon(a.icon, 21)}<span>${title(a)}</span></button>`).join('')}</div>`;
+    }
+    this.locate();
+  }
+  help(k) {
+    const a = this.getItem(k),
+      s = this.state;
+    if (!a) return instructions();
+    if (assembly(s, k) !== k) return title(a) + ' · ' + tr('O‘rnatildi', 'Установлено');
+    const pair = pairs[s.id].find(([from, to, action]) => from === k && freeAction(s, action));
+    if (pair)
+      return (
+        title(a) +
+        ' → ' +
+        title(this.getItem(pair[1])) +
+        ' · ' +
+        (stirring(pair[2]) ? tr('Aylantiring', 'Перемешайте') : freeAction(s, pair[2]).label)
+      );
+    const tap = tapped(s, k);
+    if (tap && freeAction(s, tap)) return title(a) + ' · ' + freeAction(s, tap).label;
+    return title(a) + ' · ' + tr('Stoldagi joyini tanlang.', 'Выберите место на столе.');
+  }
+  project(x, y, z) {
+    const [u, v] = this.view.flatDesk ? this.space.project([x, y, z]) : this.view.project([x, y, z]);
+    return [(u * this.canvas.clientWidth) / 100, (v * this.canvas.clientHeight) / 100];
+  }
+  center(a) {
+    const s = this.state,
+      key = assembly(s, a.key);
+    const p = position(s, key);
+    if (!p) return;
+    let { x, z } = p,
+      y = this.getItem(key)?.h * 0.48 || 0;
+    if (a.key === 'bob' && key === 'stand') {
+      const L = s.params.length * 0.023,
+        A = (s.swing * Math.PI) / 180;
+      x += 0.66 + L * Math.sin(A);
+      z += 0.3;
+      y = 2.89 - L * Math.cos(A);
+    }
+    if (a.key === 'weight' && key === 'stand') {
+      x += 0.66;
+      z += 0.24;
+      y = 1.64 - 0.05 * s.extension;
+    }
+    if (a.key === 'membrane' && key === 'jar') {
+      y = 0.72 - (s.inhaling ? 0.11 * s.params.depth : 0);
+      z += 0.5;
+    }
+    return this.project(x, y, z);
+  }
+  locate() {
+    if (!this.d || !this.state.free || this.tray.hidden) return;
+    for (const a of this.d.kit) {
+      const p = this.center(a),
+        el = this.tray.querySelector('[data-item="' + a.key + '"]');
+      if (!p || !el) continue;
+      // Keep the projected centers available for the keyboard placement cursor.
+      const cx = Math.round(p[0]),
+        cy = Math.round(p[1]);
+      if (+el.dataset.cx !== cx) el.dataset.cx = cx;
+      if (+el.dataset.cy !== cy) el.dataset.cy = cy;
+    }
+  }
+  coords(e) {
+    const r = this.canvas.getBoundingClientRect();
+    const x = e.clientX - r.left,
+      y = e.clientY - r.top;
+    const u = x / r.width,
+      v = y / r.height;
+    return {
+      inside: u >= 0 && u <= 1 && v >= 0 && v <= 1,
+      ...this.space.table(u, v, this.view.camera),
+      sx: x,
+      sy: y,
+      u,
+      v,
+    };
+  }
+  hit(q, ignore) {
+    const s = this.state;
+    if (!q.inside) return;
+    // Give each instrument a small grip even when a transparent vessel overlaps it.
+    // The larger receiving area keeps the tip inside the glass during circular strokes.
+    let grip,
+      nearest = Math.max(11, this.canvas.clientWidth * 0.022);
+    let best;
+    let score = 1.06;
+    for (const a of this.d.kit) {
+      if (a.key === ignore || !this.d.placed[a.key]) continue;
+      const parent = assembly(s, a.key);
+      if (parent !== a.key && !['weight', 'bob', 'membrane'].includes(a.key)) continue;
+      const [cx, cy] = this.center(a);
+      const px = this.d.placed[a.key];
+      const unit = Math.abs(this.project(px.x + 1, 0, px.z)[0] - this.project(px.x, 0, px.z)[0]);
+      const rx = Math.max(20, unit * a.r),
+        ry = Math.max(20, unit * (a.h * 0.4 + a.r * 0.62));
+      const distance = Math.hypot(q.sx - cx, q.sy - cy);
+      if (distance < nearest) {
+        grip = a.key;
+        nearest = distance;
+      }
+      const dist = Math.hypot((q.sx - cx) / rx, (q.sy - cy) / (a.key === 'atlas' ? rx : ry));
+      if (ignore && dist <= 1.07 && this.pair(ignore, a.key)) return a.key;
+      if (dist < score) {
+        best = a.key;
+        score = dist;
+      }
+    }
+    if (grip) return grip;
+    const raw = this.space.hit?.(q.u, q.v, this.view.camera, ignore);
+    if (raw && this.d.placed[raw] && raw !== ignore) {
+      if (raw === 'funnel' && s.setup.funnel) return 'receiver';
+      return raw;
+    }
+    return best;
+  }
+  select(key) {
+    if (!this.d) return;
+    this.d.selected = key;
+    this.render();
+    this.draw();
+  }
+  redraw() {
+    this.d.version++;
+    this.repaint(this.lab);
+    this.lab.refresh();
+  }
+  take(key, point) {
+    if (!this.d || noTouch(this.state)) return;
+    if (this.d.placed[key] && !point) {
+      this.select(key === this.d.selected ? null : key);
+      return;
+    }
+    put(this.state, this.getItem(key), point);
+    if (
+      this.state.id === 'pupil' &&
+      this.state.setup.align &&
+      ['light', 'atlas'].includes(key) &&
+      point
+    ) {
+      const { light, atlas } = this.d.placed;
+      this.state.params.distance = clamp(
+        Math.round((Math.hypot(light.x - atlas.x, light.z - atlas.z) - 1) * 5) * 5,
+        10,
+        100,
+      );
+      this.state.compute();
+    }
+    this.d.selected = key;
+    this.redraw();
+  }
+  pair(key, other) {
+    return pairs[this.state.id].find(
+      ([from, to, action]) => from === key && other === to && freeAction(this.state, action),
+    )?.[2];
+  }
+  show(q, text, fill) {
+    const el = this.tip;
+    el.hidden = false;
+    el.textContent = text;
+    el.style.left = clamp(q.sx, 93, this.canvas.clientWidth - 93) + 'px';
+    el.style.top = clamp(q.sy - 64, 16, this.canvas.clientHeight - 60) + 'px';
+    el.style.setProperty('--mix', 100 * (fill || 0) + '%');
+  }
+  down(e) {
+    if (!this.d || this.drag || !e.isPrimary || e.button !== 0 || noTouch(this.state)) return;
+    const btn = e.target.closest('[data-item]'),
+      q = this.coords(e);
+    const raw = btn?.dataset.item || this.hit(q);
+    let key = raw;
+    const s = this.state;
+    let special;
+    if (!btn && raw) {
+      const parent = assembly(s, raw);
+      if (parent !== raw && ['bob', 'weight', 'membrane'].includes(raw)) special = raw;
+      else key = parent;
+      if (s.lens && key === 'atlas') special = 'focus';
+      if (s.cables[raw] && ['black', 'red'].includes(raw) && !s.running) special = 'disconnect';
+    }
+    if (!key && !this.d.selected) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const from = this.d.placed[key];
+    const pointer = e.currentTarget;
+    pointer.setPointerCapture(e.pointerId);
+    this.drag = {
+      id: e.pointerId,
+      source: pointer,
+      key,
+      special,
+      btn: !!btn,
+      q,
+      delta: !btn && from ? [from.x - q.x, from.z - q.z] : [0, 0],
+      original: { angle: s.params.angle, depth: s.params.depth, swing: s.swing },
+      moved: false,
+    };
+  }
+  move(e) {
+    const drag = this.drag;
+    if (!drag || drag.id !== e.pointerId || !this.d) return;
+    const q = this.coords(e),
+      { key, btn, special } = drag;
+    if (!drag.moved && Math.hypot(q.sx - drag.q.sx, q.sy - drag.q.sy) < 5) return;
+    drag.moved = true;
+    if (!key) return;
+    const s = this.state,
+      a = this.getItem(key);
+    const dx = q.sx - drag.q.sx,
+      dy = q.sy - drag.q.sy;
+    if (special === 'focus') {
+      s.focus = this.space.local(s, q);
+      this.draw();
+      return;
+    }
+    if (special === 'bob' && !s.running) {
+      s.params.angle = clamp(Math.round((Math.abs(dx) * 240) / this.canvas.clientWidth), 5, 30);
+      s.swing = Math.sign(dx || 1) * s.params.angle;
+      this.show(q, s.params.angle + '° · ' + tr('Qo‘yib yuboring', 'Отпустите'));
+      this.draw();
+      return;
+    }
+    if (special === 'membrane') {
+      s.params.depth = clamp(Math.round((Math.abs(dy) / this.canvas.clientHeight) * 42) / 2, 1, 5);
+      drag.stretch = dy > 0 ? 'inhale' : 'exhale';
+      if (freeAction(s, drag.stretch)) {
+        this.d.held = { key, motion: { key: drag.stretch, t: clamp(Math.abs(dy) / 48, 0, 1) } };
+        this.show(q, s.params.depth + ' cm');
+        this.draw();
+      }
+      return;
+    }
+    if (special === 'weight' || special === 'bob') return;
+    if (!q.inside) {
+      this.d.held = null;
+      this.hint.hidden = !!this.keys.length;
+      this.tip.hidden = true;
+      this.draw();
+      return;
+    }
+    const item = assembly(s, key);
+    if (item !== key && btn) {
+      drag.linked = true;
+      this.show(q, this.help(item));
+      return;
+    }
+    this.hint.hidden = true;
+    const h = (this.d.held ??= { key, progress: 0 });
+    h.pos = onTable(a, q.x + drag.delta[0], q.z + drag.delta[1]);
+    const other = this.hit(q, key);
+    const action = this.pair(key, other);
+    if (special === 'disconnect') {
+      this.show(q, tr('Simni uzish', 'Отсоединить провод'));
+      this.draw();
+      return;
+    }
+    if (action !== h.action) {
+      h.progress = 0;
+      h.motion = null;
+      h.stroke = null;
+      h.since = performance.now();
+      h.last = null;
+      h.action = action;
+      if (action && pourSpec(s, action)) this.pouring();
+    }
+    h.over = action ? other : null;
+    if (stirring(action)) {
+      const [cx, cy] = this.center(this.getItem(other));
+      const r = Math.max(16, this.canvas.clientWidth * 0.072);
+      if (h.last) addStroke(h, q.sx - h.last.sx, q.sy - h.last.sy, r);
+      h.last = q;
+      h.stroke = { x: clamp((q.sx - cx) / r, -1, 1) * 0.35, z: clamp((q.sy - cy) / r, -1, 1) * 0.34 };
+      h.motion = { key: action, t: Math.min(0.995, Math.max(0.015, h.progress)) };
+      this.show(
+        q,
+        (h.progress >= 1 ? tr('Tayyor', 'Готово') : tr('Aylantiring', 'Перемешайте')) +
+          ' · ' +
+          Math.floor(100 * h.progress) +
+          '%',
+        h.progress,
+      );
+    } else if (action) {
+      this.show(
+        q,
+        freeAction(s, action).label +
+          (pourSpec(s, action) ? tr(' · Tutib turing', ' · Удерживайте') : ''),
+      );
+    } else this.show(q, needsPPE(s) ? tr('Himoyani tanlang', 'Выберите защиту') : title(a));
+    this.draw();
+  }
+  pouring() {
+    const h = this.d.held,
+      s = this.state,
+      key = h.action;
+    const pulse = (now) => {
+      if (this.lab.stopped || this.d?.held !== h || h.action !== key || !this.drag) return;
+      const t = clamp((now - h.since - 240) / 1850, 0, 1);
+      if (t > 0) {
+        const { amount } = portion(s, key, t);
+        h.motion = { key, t: Math.min(0.99, t) };
+        h.progress = t;
+        this.tip.textContent = amount + (key === 'sand' ? ' g' : ' mL');
+        this.tip.style.setProperty('--mix', t * 100 + '%');
+        this.draw();
+      }
+      if (t < 1) requestAnimationFrame(pulse);
+    };
+    requestAnimationFrame(pulse);
+  }
+  end(e) {
+    const drag = this.drag;
+    if (!drag || drag.id !== e.pointerId || !this.d) return;
+    const s = this.state,
+      d = this.d,
+      h = d.held,
+      q = this.coords(e);
+    const { key, btn, special, moved } = drag;
+    this.abortDrag();
+    if (noTouch(s)) return;
+    if (!moved) {
+      if (btn) return this.take(key);
+      if (!key && d.selected && q.inside) return this.take(assembly(s, d.selected), q);
+      if (!key) return;
+      const click = d.selected && d.selected !== key && this.pair(d.selected, key);
+      if (click) return this.lab.act(click);
+      if (key === 'atlas' && this.lab.bio) {
+        const [x, y] = this.space.local(s, q);
+        const distances = this.view.positions.map(([px, py]) => Math.hypot(px - x, py - y));
+        const min = Math.min(...distances);
+        if (min < 53) return this.lab.respond(distances.indexOf(min));
+      }
+      const action = tapped(s, key);
+      if (action && freeAction(s, action)) return this.lab.act(action);
+      return this.select(key === d.selected ? null : key);
+    }
+    if (special === 'bob' && !s.running) {
+      const direction = Math.sign(s.swing) || 1;
+      if (applyFree(s, 'draw')) {
+        s.swing *= direction;
+        s.swingSign = direction;
+        return this.lab.act('release');
+      }
+    }
+    if (
+      special === 'disconnect' &&
+      q.inside &&
+      applyFree(s, key === 'red' ? 'removepositive' : 'removenegative')
+    )
+      return this.take(key, q);
+    if (special === 'weight' && freeAction(s, 'unhang')) {
+      put(s, this.getItem(key), q);
+      return this.lab.act('unhang');
+    }
+    if (special === 'membrane' && drag.stretch && freeAction(s, drag.stretch))
+      return this.lab.finishStep(drag.stretch);
+    if (special === 'membrane') s.params.depth = drag.original.depth;
+    if (special || !key || drag.linked || !q.inside || !h?.pos) return this.redraw();
+    if (h.action) {
+      if (!d.placed[key]) put(s, this.getItem(key));
+      d.selected = null;
+      if (stirring(h.action)) {
+        if (h.progress < 1) {
+          this.lab.shell.showToast(
+            tr(
+              'Tayoqchani idish ichida aylantirib, 100% ga yetkazing.',
+              'Водите палочкой внутри стакана до 100%.',
+            ),
+          );
+          return this.redraw();
+        }
+        return this.lab.finishStep(h.action);
+      }
+      if (h.progress > 0 && pourSpec(s, h.action)) {
+        const { name, amount } = portion(s, h.action, h.progress);
+        if (s.setParams) s.setParams({ [name]: amount });
+        else s.params[name] = amount;
+        return this.lab.finishStep(h.action);
+      }
+      if (h.action === 'lens' || h.action === 'nextLayer') s.focus = this.space.local(s, q);
+      return this.lab.act(h.action);
+    }
+    this.take(key, h.pos);
+  }
+  abortDrag() {
+    const a = this.drag;
+    this.drag = null;
+    if (this.d) this.d.held = null;
+    this.tip.hidden = true;
+    if (a?.source.hasPointerCapture(a.id)) a.source.releasePointerCapture(a.id);
+  }
+  cancel(e) {
+    if (!this.drag || (e && this.drag.id !== e.pointerId)) return;
+    const s = this.state,
+      orig = this.drag.original;
+    if (this.drag.special === 'bob') {
+      s.swing = orig.swing;
+      s.params.angle = orig.angle;
+    }
+    if (this.drag.special === 'membrane') s.params.depth = orig.depth;
+    this.abortDrag();
+    if (this.d) this.redraw();
+  }
+  dispose() {
+    this.abortDrag();
+    this.abort.abort();
+    cancelAnimationFrame(this.drawId);
+  }
+}

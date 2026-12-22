@@ -6,6 +6,13 @@ export function mount(parent, object, x = 0, y = 0, z = 0) {
   object.position.set(x, y, z);
   return object;
 }
+// The wrapper retains the original coordinates during guided animations.
+export function part(root, key, x, z, ...items) {
+  const group = mount(root, new T.Group());
+  group.userData.part = { key, x, z };
+  for (const item of items) group.add(item);
+  return group;
+}
 export function mesh(parent, geo, material, ...position) {
   return mount(parent, new T.Mesh(geo, material), ...position);
 }
@@ -244,15 +251,21 @@ function instruments(root, mat) {
   box(scalpel, mat.steel, 1.78, 0.08, 0.2, 0.04, 0.32, 0, 0);
   box(scalpel, mat.steel, 0.9, 0.035, 0.135, 0.017, -0.85, 0, 0);
   for (let i = 0; i < 10; i++) box(scalpel, mat.steel, 0.023, 0.09, 0.2, 0.012, -0.35 + i * 0.052, 0, 0);
-  return { tweezers, na, scalpel };
+  return { tweezers, na, scalpel, tray };
 }
 
 export function chemistry(objects, mat, titration) {
-  if (!titration) bottle(objects, mat);
-  flask(objects, mat);
-  const { tweezers, na, scalpel } = titration
+  const shelf = part(objects, 'shelf', 0, 0);
+  if (!titration) bottle(shelf, mat);
+  flask(shelf, mat);
+  const { tweezers, na, scalpel, tray } = titration
     ? { tweezers: new T.Group(), na: mat.steel }
     : instruments(objects, mat);
+  if (!titration) {
+    part(objects, 'tray', -1.94, 1.04, tray);
+    part(objects, 'blade', 2.03, 1.5, scalpel);
+    part(objects, 'forceps', 2.32, 1.05, tweezers);
+  }
   const beaker = mount(objects, new T.Group());
   if (titration) beaker.scale.setScalar(0.74);
   const g = mat.glass;
@@ -411,6 +424,7 @@ export function chemistry(objects, mat, titration) {
   const bubble = new T.Object3D();
   let column, valve;
   if (titration) {
+    const first = objects.children.length;
     const stand = mount(objects, new T.Group(), -2.06, 0, -0.52);
     box(stand, mat.steel, 1.45, 0.12, 1.5, 0.06, 0, 0.06, 0);
     cylinder(stand, mat.steel, 0.05, 5, 0, 2.5, 0);
@@ -420,6 +434,7 @@ export function chemistry(objects, mat, titration) {
     column = cylinder(objects, solid(0x85d3e5), 0.087, 1, -0.16, 2.47, -0.42);
     valve = box(objects, solid(0x157ea6), 0.48, 0.08, 0.15, 0.02, -0.16, 2.46, -0.42);
     graduations(objects, 0.116, 2.9, 50, 0).position.set(-0.16, 3.88, -0.42);
+    part(objects, 'burette', -1.1, -0.42, ...objects.children.slice(first));
   }
   const pipette = mount(objects, new T.Group());
   const rubber = solid(0x116b79);
@@ -427,6 +442,7 @@ export function chemistry(objects, mat, titration) {
   cylinder(pipette, mat.steel, 0.027, 0.19, 0, 0.095, 0);
   cylinder(pipette, rubber, 0.097, 0.33, 0, 1.22, 0);
   mesh(pipette, new T.SphereGeometry(0.096, 16, 10), rubber, 0, 1.38, 0);
+  part(objects, 'indicator', 1.17, 0.63, pipette);
   const stream = cylinder(objects, solid(0x9bdaed), 0.05, 1);
   const spout = mount(objects, new T.Group());
   cylinder(spout, g, 0.19, 1.6, 0, 0.99, 0);
@@ -440,6 +456,8 @@ export function chemistry(objects, mat, titration) {
   const meter = box(probe, rubber, 0.54, 0.63, 0.19, 0.055, 0, 2.18, 0);
   const screen = mesh(meter, new T.PlaneGeometry(0.44, 0.21), new T.MeshBasicMaterial(), 0, 0.07, 0.1);
   const stir = cylinder(objects, g, 0.04, 2.6);
+  if (titration) part(objects, 'ph', 0, 0, probe);
+  part(objects, 'pellet', 0, 0, piece, pellet);
   const mix = (a, b, u) => a + (b - a) * u;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
@@ -459,7 +477,7 @@ export function chemistry(objects, mat, titration) {
     const top = (0.125 + 0.97 * h) * (titration ? 0.74 : 1);
     liquid.scale.y = Math.max(0.0001, h);
     const rim = titration ? 2.23 : 2.93;
-    spout.visible = pouring;
+    spout.visible = pouring && !s.desk;
     spout.position.set(0.38, rim + 2 * (1 - windowAt(f, 0.15, 0.85)), 0.23);
     stream.visible = pouring && f > 0.15 && f < 0.85;
     const falling = clamp((f - 0.15) / 0.06);
@@ -583,6 +601,16 @@ export function chemistry(objects, mat, titration) {
         fizz.setMatrixAt(i, bubble.matrix);
       }
       fizz.instanceMatrix.needsUpdate = true;
+    }
+    if (s.desk) {
+      stir.visible = false;
+      if (titration && k !== 'measure') {
+        probe.visible = true;
+        probe.position.set(-1.13, 0.14, 0);
+        probe.rotation.z = -Math.PI / 2;
+      } else probe.rotation.z = 0;
+      if (!titration && s.took && k !== 'drop') piece.position.set(-1.25, 0.11, 0);
+      if (!titration && k === 'drop') piece.position.set(0, mix(2.99, top + 0.06, f * f), 0);
     }
     heat.position.copy(piece.position);
     heat.position.y += 0.28;

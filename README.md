@@ -28,6 +28,16 @@ Bosh sahifa → fanni tanlang → tajribani oching → rejimni tanlang → **Taj
 - **Erkin tajriba** rejimida mavjud asboblarni o‘zingiz tanlang. Kerakli qismlar ulangach yoki idish tayyorlangach tegishli amallar ochiladi. Kimyoda avval himoya vositalarini tanlang. Mashq davomida erkin rejimga o‘tish mumkin. Tugallanmagan mashq bajarilgan deb belgilanmaydi.
 - **Yangi sinov** ish joyini yangilaydi va shu mashg‘ulotdagi o‘lchovlarni saqlaydi. Oddiy qayta boshlash tugmasi rejim tanlashga qaytaradi.
 
+## Erkin ish stoli
+
+Erkin tajribani bevosita boshlaganda stol bo‘sh bo‘ladi. Asboblar panelidan kerakli buyumni sichqoncha yoki barmoq bilan stolga sudrang. Bir marta bosish uni bo‘sh joyga qo‘yadi. Buyumni yana ushlab suring. Asbobning stol ustidagi joyini almashtirish uning tarkibini saqlaydi. Yo‘riqnomadan erkin rejimga o‘tganda jihozlar va o‘lchovlar qoladi.
+
+- Asbobni mos idish yoki model ustiga olib boring. Amal nomi chiqqanda qo‘yib yuboring. Asboblarni paneldan tanlab ham ishlatish mumkin.
+- Porsiya ko‘rsatkichi bor amallarda idish ustida ushlab tursangiz miqdor oshadi. Kerakli qiymatda qo‘yib yuboring. Tez qo‘yib yuborish belgilangan porsiyani to‘liq oladi.
+- Aralashtirish uchun tayoqcha bilan idish ichida aylana chizing. Ko‘rsatkich 100% ga yetganda qo‘yib yuboring. Har bir tajriba o‘z asboblari va moddalariga ega.
+- Shtativdagi mayatnik sharchasini chetga tortib qo‘yib yuboring. Prujinadagi yukni stolga tortib yeching. Elektr zanjirini uzgach, simni tortib ajrating.
+- Sensorli ekran yoki sichqonchada sudrash imkoni bo‘lmasa, asboblarni bosib joylashtiring va boshqaruv panelidagi amallardan foydalaning.
+
 ## 12 ta tajriba
 
 ### Kimyo

@@ -1,3 +1,4 @@
+import { gestureAdvice } from './Hands.js';
 import { tr, isChem } from '../core/Experiments.js';
 import { layers, anatomyParts } from '../graphics/Anatomy.js';
 import { t } from '../i18n/index.js';
@@ -74,7 +75,7 @@ function entrance(lab, all) {
    .map(
      (key) => `<button data-mode="${key}" aria-pressed="${lab.mode === key}">
  ${icon(key === 'free' ? 'move-3d' : key === 'exam' ? 'timer' : 'clipboard-list', 20)}
- <span><strong>${labelMode(key)}</strong><small>${key === 'guided' ? tr(all.length + ' qadam va savollar', all.length + ' шагов с вопросами') : key === 'free' ? tr('Asboblarni o‘zingiz tanlang', 'Вы сами выбираете инструменты') : tr('5 daqiqa · 5 savol', '5 минут · 5 вопросов')}</small></span>${icon(lab.mode === key ? 'circle-check' : 'circle-dot', 17)}</button>`,
+ <span><strong>${labelMode(key)}</strong><small>${key === 'guided' ? tr(all.length + ' qadam va savollar', all.length + ' шагов с вопросами') : key === 'free' ? tr('Asboblarni o‘zingiz tanlang', 'Вы сами выбираете инструменты') : tr('5 daqiqa · 5 savol', '5 минут · 5 вопросов')}</small></span>${lab.mode === key ? icon('circle-dot', 17) : ''}</button>`,
    )
    .join('')}</div>
  <button class="primary" id="btn-begin" ${lab.ready ? '' : 'disabled'}>${icon('play')}${tr('Tajribani boshlash', 'Начать опыт')}</button>
@@ -97,6 +98,7 @@ export function controls(lab) {
     id = s.id,
     na = isChem(id),
     all = protocol(s);
+  lab.hands.render();
   if (!lab.started) return entrance(lab, all);
   const free = s.free,
     blocked = s.expired || s.broke,
@@ -131,8 +133,8 @@ export function controls(lab) {
   p.innerHTML = `<div class="row split panel-head"><h2>${icon(free ? 'move-3d' : 'clipboard-list', 20)}${title}</h2>
  ${na && key === 'protect' ? button('btn-random', 'dice-5', t('common.rnd')) : ''}${button('btn-reset', 'rotate-ccw', t('common.reset'))}</div>
  ${headings}
- ${s.complete ? `<div class="completed"><strong>${icon('circle-check', 16)}${tr('Amaliyot yakunlandi', 'Практика завершена')}</strong>${conclusion(s)}</div>` : ''}
- ${free && key !== 'protect' && !blocked ? `<p class="free-caption">${suggestion(s)}</p>` : ''}
+ ${s.complete ? `<div class="completed"><strong>${tr('Amaliyot yakunlandi', 'Практика завершена')}</strong>${conclusion(s)}</div>` : ''}
+ ${free && key !== 'protect' && !blocked ? `<p class="free-caption">${s.desk && !s.complete ? gestureAdvice(s) : suggestion(s)}</p>` : ''}
  ${prompt ? `<div class="instruction" aria-live="polite">${prompt}</div>` : ''}
  ${free && s.lens ? `<p class="finding">${tr('Lupani tasvir ustida yurgizing yoki a’zoni tanlang.', 'Ведите лупу по изображению или выберите орган.')}</p>` : ''}
  ${s.motion ? `<progress class="motion-progress" max="1" value="${s.motion.t}"></progress>` : s.phase === 'react' ? '<progress class="reaction-progress"></progress>' : ''}
@@ -167,7 +169,7 @@ export function controls(lab) {
  ${na && (key === 'protect' || s.phase === 'react') && !blocked ? `<div class="row protections">${[key === 'protect' ? 'shield' : 'lid'].map((k) => `<label class="row"><input type="checkbox" role="switch" data-option="${k}" ${s.params[k] ? 'checked' : ''}>${t('tools.' + k)}</label>`).join('')}</div>` : ''}
  ${id === 'titration' && s.indicated ? `<p class="finding">${tr('Fenolftalein', 'Фенолфталеин')} · ${s.pink ? tr('pushti', 'розовый') : tr('rangsiz', 'бесцветный')} · ${(s.volume + (s.pending || 0)).toFixed(1)} mL</p>` : ''}
  ${
-   id === 'frog-anatomy'
+   id === 'frog-anatomy' && (!s.desk || (s.desk.placed.atlas && s.desk.placed.layers))
      ? free
        ? `<select id="layer" aria-label="${tr('Qatlam', 'Слой')}">${layers()
            .map((l, i) => `<option value="${i}" ${i === s.layer ? 'selected' : ''}>${l}</option>`)
@@ -177,7 +179,7 @@ export function controls(lab) {
  }
  ${!blocked && key === 'choose' ? `<div class="answers">${a.answers.map((v, i) => `<button data-answer="${i}">${v}</button>`).join('')}</div>` : ''}
  ${
-   lab.bio && (key === 'find' || free)
+   lab.bio && (key === 'find' || (free && (!s.desk || s.desk.placed.atlas)))
      ? `<div class="markers ${free ? 'review' : ''}">${anatomyParts(s)
          .map(
            ([v], i) =>
@@ -272,7 +274,7 @@ export function controls(lab) {
   };
   lab.bindPiston();
   lab.sceneTools(
-    ready
+    ready && !s.desk
       ? (free ? menu.actions : [a]).filter(
           (tool) =>
             tool?.target &&

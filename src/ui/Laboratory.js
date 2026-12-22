@@ -11,6 +11,7 @@ import { allowed, commit, protocol } from '../core/Activities.js';
 import { notebookKey } from './Home.js';
 import { Anatomy, anatomyParts } from '../graphics/Anatomy.js';
 import { icon, button } from './AppShell.js';
+import { Hands, gestureAdvice } from './Hands.js';
 import { controls } from './ControlPanel.js';
 import { InfoPanel, plot } from './InfoPanel.js';
 import { QuizModal } from './QuizModal.js';
@@ -38,10 +39,10 @@ export class Laboratory {
       <div class="workspace">
         <div class="viewer">
           <div class="stage ${this.flat ? 'anatomy' : ''} ${isChem(id) ? 'sodium' : ''}">
-            <canvas id="lab-canvas"></canvas>
+            <canvas id="lab-canvas"></canvas><div hidden class="desk-hint"></div><output hidden class="desk-tip"></output>
             <button class="piston-handle" hidden>${icon('sliders-horizontal', 18)}</button><div class="dropzone" hidden>${icon('target', 30)}</div><button class="hotspot" hidden>${icon('mouse-pointer-click', 20)}</button><div class="hud"></div>
           </div>
-          <div class="readings"></div>
+          <div hidden class="worktray"></div><div class="readings"></div>
           ${['gas-pressure', 'titration', 'human-heart'].includes(id) ? '<canvas id="curve" width="800" height="235"></canvas>' : ''}
         </div>
         <aside class="panel control"></aside>
@@ -51,6 +52,7 @@ export class Laboratory {
     this.panel = this.$('.control');
     this.gauges = new InfoPanel(this.$('.readings'), this.state);
     this.canvas = this.$('#lab-canvas');
+    this.hands = new Hands(this, controls);
     this.translate();
     this.initScene();
     this.tick = (now) => {
@@ -81,9 +83,12 @@ export class Laboratory {
           if (s.free || protocol(s)[s.step]?.key === 'find') this.respond(i);
         };
       else {
-        this.view.afterDraw = () => this.positionTarget();
         if (!this.flat) this.cameraEvents();
       }
+      this.view.afterDraw = () => {
+        this.positionTarget();
+        this.hands.locate();
+      };
       controls(this);
       this.refresh();
     } catch (err) {
@@ -104,7 +109,7 @@ export class Laboratory {
   cameraEvents() {
     const c = this.canvas;
     c.onpointerdown = (e) => {
-      if (!this.view || !this.canvas.dataset.ready) return;
+      if (!this.view || !this.canvas.dataset.ready || !e.isPrimary || this.hands.drag) return;
       c.setPointerCapture(e.pointerId);
       const { clientX, clientY } = e;
       const { pitch, yaw } = this.view;
@@ -130,6 +135,7 @@ export class Laboratory {
     this.$('#guide').onclick = () =>
       this.shell.showModal(`<div class="modal"><h2>${title}</h2>
       <code>${this.info.formula}</code><p>${tr(...this.info.guide)}</p>
+      ${this.state.desk ? `<p>${gestureAdvice(this.state)}</p>${this.info.subject === 'chem' ? `<p>${tr('Miqdorni tanlash uchun asbobni idish ustida tutib turing. Ko‘rsatilgan qiymatga yetganda qo‘yib yuboring. Tez qo‘yib yuborsangiz, tanlangan porsiya to‘liq ishlatiladi.', 'Для дозирования удерживайте инструмент над сосудом. Отпустите на нужной отметке. Быстрое отпускание использует всю заданную порцию.')}</p>` : ''}` : ''}
       ${sodium ? `<p>${tr('Imtihon uchun 5 daqiqa beriladi. Reaksiyadan keyin 5 ta savolga javob bering.', 'На опыт отводится 5 минут. После реакции ответьте на 5 вопросов.')}</p>` : ''}
       <button class="primary" data-close>${t('common.back')}</button></div>`);
     this.$('.hud').innerHTML =
@@ -148,7 +154,7 @@ export class Laboratory {
       link.click();
     };
     this.$('#full').onclick = async () => {
-      const stage = this.$('.stage');
+      const stage = this.$(this.state.desk ? '.viewer' : '.stage');
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
         else await stage.requestFullscreen();
@@ -185,6 +191,8 @@ export class Laboratory {
     if (matchMedia('(max-width:760px)').matches) this.$('.stage').scrollIntoView({ block: 'start' });
   }
   reset(trial = false) {
+    this.hands.abortDrag();
+    this.$('.viewer').classList.remove('wide');
     const last = this.state;
     this.state = createState(this.info.id);
     this.started = trial;
@@ -332,7 +340,14 @@ export class Laboratory {
       if (!e.isPrimary || e.button !== 0) return;
       handle.setPointerCapture(e.pointerId);
       const rect = this.canvas.getBoundingClientRect();
-      const y = (l) => (this.view.project([0, 0.25 + 0.13 * l, 0])[1] * rect.height) / 100;
+      const y = (l) =>
+        (this.view.project([
+          s.desk?.placed.chamber?.x || 0,
+          0.25 + 0.13 * l,
+          s.desk?.placed.chamber?.z || 0,
+        ])[1] *
+          rect.height) /
+        100;
       const pixels = (y(20) - y(5)) / 15;
       const initial = s.params.litres;
       handle.onpointermove = (m) => {
@@ -347,7 +362,11 @@ export class Laboratory {
   positionTarget() {
     const piston = this.$('.piston-handle');
     if (piston && !piston.hidden && this.view?.project) {
-      const [x, y] = this.view.project([0, 0.25 + 0.13 * this.state.params.litres, 0]);
+      const p =
+        this.state.desk?.held?.key === 'chamber'
+          ? this.state.desk.held.pos
+          : this.state.desk?.placed.chamber;
+      const [x, y] = this.view.project([p?.x || 0, 0.25 + 0.13 * this.state.params.litres, p?.z || 0]);
       piston.style.left = x + '%';
       piston.style.top = y + '%';
       piston.textContent = this.state.params.litres + ' L';
@@ -623,6 +642,7 @@ export class Laboratory {
   }
   dispose() {
     this.stopped = true;
+    this.hands.dispose();
     cancelAnimationFrame(this.frame);
     audio.setFizz(0);
     this.view?.dispose();

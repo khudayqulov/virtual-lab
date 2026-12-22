@@ -13,7 +13,6 @@ const tiers = { school: 'maktab', abit: 'abituriyent', stud: 'talaba' };
 
 function catalog(tier, subject) {
   const selected = subject ? '?subject=' + subject : '';
-  const book = Storage.get(notebookKey(), {});
   app.innerHTML = `<section class="page">
     <h1>${subject ? t('common.' + subject) : t('nav.catalog')}</h1>
     <div class="filters topics">${['', ...Object.keys(subjects)].map((k) => `<a class="${k === subject ? 'selected' : ''}" href="#/${tiers[tier] || 'catalog'}${k ? '?subject=' + k : ''}">${k ? icon(subjects[k]) + t('common.' + k) : tr('Barcha fanlar', 'Все предметы')}</a>`).join('')}</div>
@@ -30,7 +29,7 @@ function catalog(tier, subject) {
         .map(
           (l) => `
       <a class="panel" href="#/lab?id=${l.id}&tier=${tier || ''}&subject=${subject}" data-lab="${l.id}">
-        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}${book[l.id] && book[l.id].guided !== false ? icon('circle-check') : ''}</div>
+        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}</div>
         <h2>${tr(...l.name)}</h2><div class="row split"><code>${l.formula}</code>${icon('arrow-right')}</div>
       </a>`,
         )

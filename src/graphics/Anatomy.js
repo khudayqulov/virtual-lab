@@ -69,9 +69,11 @@ export function anatomyParts(s) {
   ][s.layer];
 }
 
+import { FlatDesk } from './FlatDesk.js';
 export class Anatomy {
   constructor(canvas) {
     this.canvas = canvas;
+    this.flatDesk = new FlatDesk(this);
     this.ctx = canvas.getContext('2d');
     canvas.width = 1300;
     canvas.height = 740;
@@ -92,7 +94,7 @@ export class Anatomy {
     this.resize();
     this.canvas.dataset.ready = 'true';
     this.canvas.onpointermove = (event) => {
-      if (!this.state.lens) return;
+      if (this.state.desk || !this.state.lens) return;
       const scale = Math.min(
         (this.canvas.clientWidth * 2) / this.canvas.width,
         this.canvas.clientHeight / 370,
@@ -104,6 +106,7 @@ export class Anatomy {
       this.draw();
     };
     this.canvas.onclick = (e) => {
+      if (this.state.desk) return;
       const scale = Math.min(
         (2 * this.canvas.clientWidth) / this.canvas.width,
         this.canvas.clientHeight / 370,
@@ -116,6 +119,11 @@ export class Anatomy {
     };
   }
   draw() {
+    this.renderAtlas();
+    if (this.state.desk) this.flatDesk.draw();
+    this.afterDraw?.();
+  }
+  renderAtlas() {
     const c = this.ctx,
       s = this.state;
     c.clearRect(0, 0, 1300, 740);
@@ -253,7 +261,7 @@ export class Anatomy {
       ][s.layer];
     }
     this.positions = positions;
-    if (s.id === 'frog-anatomy') this.canvas.style.touchAction = s.lens ? 'none' : 'pan-y';
+    if (s.id === 'frog-anatomy') this.canvas.style.touchAction = s.desk || s.lens ? 'none' : 'pan-y';
     if (s.lens && s.id === 'frog-anatomy') {
       const [dx, dy] = s.focus || positions[s.part ?? 0];
       const x = Math.max(-140, Math.min(140, dx)),

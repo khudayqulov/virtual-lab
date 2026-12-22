@@ -649,6 +649,7 @@ export function performWork(s, key) {
       s.elapsed = 0;
       break;
     case 'draw':
+      s.swingSign = 1;
       s.swing = s.params.angle;
       s.cycles = 0;
       break;
@@ -684,6 +685,6 @@ export function tickWork(s, dt) {
   if (s.id === 'pendulum') {
     s.elapsed += dt;
     s.cycles = Math.floor(s.elapsed / s.period);
-    s.swing = s.params.angle * Math.cos((2 * Math.PI * s.elapsed) / s.period);
+    s.swing = (s.swingSign || 1) * s.params.angle * Math.cos((2 * Math.PI * s.elapsed) / s.period);
   }
 }

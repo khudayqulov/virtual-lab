@@ -1,5 +1,5 @@
 import * as T from '../../lib/three.js';
-import { box, cylinder, lathe, mesh, mount, path, print, ring, solid } from './Glassware.js';
+import { part, box, cylinder, lathe, mesh, mount, path, print, ring, solid } from './Glassware.js';
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const stage = (s, key) => (s.motion?.key === key ? ease(s.motion.t) : Number(!!s.setup[key]));
@@ -18,6 +18,7 @@ const plane = (parent, w, h, map, ...xyz) =>
 
 function display(r, x, z) {
   const g = group(r, x, 0.31, z);
+  part(r, x === 2.23 ? 'timer' : 'meter', x, z, g);
   g.rotation.x = -0.24;
   box(g, black(), 1.6, 0.65, 0.39, 0.07, 0, 0, 0);
   box(g, mint(), 0.32, 0.035, 0.18, 0.014, 0.44, 0.33, 0);
@@ -58,6 +59,7 @@ function pendulum(r, m) {
   const pivot = group(r, 0, 2.89, 0.06);
   const wire = cylinder(pivot, black(), 0.013, 1);
   const bob = sphere(pivot, 0.247, brassMat);
+  bob.userData.grab = 'bob';
   const hook = ring(bob, brassMat, 0.055, 0.014, 0, 0.269, 0);
   hook.rotation.x = 0;
   const guide = print(768, 416, (c) => {
@@ -97,6 +99,8 @@ function pendulum(r, m) {
       -2.63 * (1 - mounting) - length * mounting + 0.3 * Math.sin(mounting * Math.PI),
       0.57 * (1 - mounting),
     );
+    if (s.desk && !s.setup.bob) bob.visible = false;
+    else bob.visible = true;
     timer(s.running ? s.elapsed.toFixed(2) + ' s' : s.cycles ? s.period.toFixed(2) + ' s' : '0.00 s');
   };
 }
@@ -163,10 +167,14 @@ function spring(r, m) {
     );
     weight.scale.y = 0.8 + (0.4 * s.params.weight) / 500;
     ruler.position.y = 1.3625 - 0.27 * (1 - stage(s, 'zero'));
+    g.visible = !s.desk || !!s.setup.spring || k === 'spring';
+    weight.visible = !s.desk || !!s.setup.hang || ['hang', 'reload', 'unhang'].includes(k);
+    weight.userData.grab = 'weight';
+    ruler.visible = !s.desk || !!s.setup.zero || k === 'zero';
     gauge((s.setup.hang ? s.force : 0).toFixed(2) + ' N');
   };
 }
-function vessel(root, m, x, r, h, label) {
+export function vessel(root, m, x, r, h, label) {
   const g = group(root, x, 0, 0);
   lathe(g, m.glass, [
     [0, 0],
@@ -236,25 +244,31 @@ const blue = () => new T.Color(0x005ac9);
 const clear = () => new T.Color(0xc9f4ff);
 function jet(r) {
   const stream = cylinder(r, solid(0x88c8dc), 0.04, 1);
-  return (x, top, bottom, f, color) => {
+  const flow = (x, top, bottom, f, color) => {
     stream.visible = f > 0.01 && f < 0.99 && top > bottom;
     stream.position.set(x, (top + bottom) / 2, 0.12);
     stream.scale.set(1, Math.max(0.001, top - bottom), 1);
     stream.material.color.copy(color);
   };
+  flow.stream = stream;
+  return flow;
 }
 function dilution(r, m) {
   const sample = vessel(r, m, -2.08, 0.58, 1.55, 'C₁');
   const beaker = vessel(r, m, 0, 0.83, 1.76, '500 mL');
   const cylinderGlass = vessel(r, m, 2, 0.32, 1.91, '150 mL');
   cylinder(cylinderGlass.g, m.steel, 0.49, 0.08, 0, 0.04, 0);
+  part(r, 'stock', -2.08, 0, sample.g);
+  part(r, 'cylinder', 2, 0, cylinderGlass.g);
   const tool = group(r);
+  part(r, 'pipette', 0, 0, tool);
   cylinder(tool, m.glass, 0.075, 1.18, 0, 0.68, 0);
   cylinder(tool, m.steel, 0.025, 0.22, 0, 0.11, 0);
   cylinder(tool, mint(), 0.137, 0.42, 0, 1.33, 0);
   const dye = cylinder(tool, solid(0x0066bf), 0.06, 0.85, 0, 0.58, 0);
   const stir = rod(r, m),
     pour = jet(r);
+  part(r, 'dilutionStream', 0, 0, pour.stream);
   const swirl = ring(r, solid(0x009aff), 0.44, 0.021);
   return (s) => {
     const k = s.motion?.key,
@@ -272,6 +286,10 @@ function dilution(r, m) {
       1.7 + 0.55 * move - 0.43 * Math.sin(Math.PI * move) - 0.24 * tip,
       0.1,
     );
+    if (s.desk) {
+      tool.rotation.z = -Math.PI / 2;
+      tool.position.set(-0.71, 0.15, 0);
+    } else tool.rotation.z = 0;
     dye.visible = move > 0.3;
     dye.scale.y = Math.max(0.001, move * (1 - transfer));
     const mix = k === 'stir' ? ease(f) : s.unmixed || diluted ? 0 : 1;
@@ -291,7 +309,7 @@ function dilution(r, m) {
       liquidStream,
       k === 'dispense' ? c : clear(),
     );
-    stir(0, k === 'stir' ? f : 0, h);
+    stir(0, !s.desk && k === 'stir' ? f : 0, h);
     swirl.visible = s.unmixed || k === 'stir';
     swirl.position.set(0.18 * Math.sin(15 * f), h + 0.033, 0.1 * Math.cos(15 * f));
     swirl.scale.setScalar(0.7 + 0.25 * Math.sin(f * 13));
@@ -327,6 +345,10 @@ function filtration(r, m) {
   const brown = new T.Color(0xb68b50);
   const grains = new T.InstancedMesh(new T.SphereGeometry(0.022, 6, 5), solid(0xb6793c), 115);
   r.add(grains);
+  part(r, 'receiver', 0.65, 0, right.g);
+  part(r, 'funnel', 2.37, 0, funnel);
+  part(r, 'filtrationStream', 0, 0, pour.stream);
+  part(r, 'mixture', -1.9, 0, left.g, grains);
   const particle = new T.Object3D();
   return (s) => {
     const k = s.motion?.key,
@@ -358,7 +380,7 @@ function filtration(r, m) {
       0.005,
       ((drain * s.params.sand) / 22) * (1 - Math.max(0, s.params.pore - 100) / 400),
     );
-    stir(-1.9, k === 'suspend' ? f : 0, level);
+    stir(-1.9, !s.desk && k === 'suspend' ? f : 0, level);
     if (k === 'water') pour(-1.9, 3.6, level, f, clear());
     else if (k === 'decant') pour(0.6, 2.96, 2.44, clamp((f - 0.25) * 2), brown);
     else pour(0.65, 1.2, filtered, drain, clear());
@@ -439,10 +461,13 @@ function breathing(r, m) {
         side = i ? 1 : -1;
       const y = 0.3 + 0.32 * flow;
       sac.position.set(side * (2 - 1.45 * v), 0.31 + (1.75 - y) * v, 0.38 * (1 - v));
+      sac.visible = !s.desk || v > 0;
       sac.scale.set(0.31 + 0.21 * flow, y, 0.31 + 0.2 * flow);
     });
     const sealed = stage(s, 'diaphragm');
     const h = 0.075 + 0.55 * depth;
+    sheet.visible = knob.visible = !s.desk || sealed > 0;
+    knob.userData.grab = 'membrane';
     sheet.scale.y = h;
     sheet.position.y = 0.83 - h / 2 - (1 - sealed) * 0.66;
     knob.position.y = sheet.position.y - h / 2;

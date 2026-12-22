@@ -1,3 +1,4 @@
+import { equipped } from './Desk.js';
 import { tr } from './Experiments.js';
 import { protocol, perform, note } from './Activities.js';
 import { workAllowed } from './Workshop.js';
@@ -71,7 +72,7 @@ export function freeControls(s) {
     c = s.cables;
   const available = protocol(s);
   const add = (key, condition, label, target) => {
-    if (!condition) return;
+    if (!condition || !equipped(s, key)) return;
     const a = available.find((item) => item.key === key) || { key, duration: 0 };
     actions.push({ ...a, label: label ? tr(...label) : a.label, target: target || a.target });
   };
@@ -142,6 +143,7 @@ export function freeControls(s) {
       record(true);
       break;
     case 'frog-anatomy':
+      if (s.desk) add('nextLayer', true, ['Keyingi qatlam', 'Следующий слой']);
       add('lens', true, s.lens ? ['Lupani yopish', 'Закрыть лупу'] : ['Lupa', 'Лупа']);
       record(s.part != null);
       break;
@@ -240,6 +242,12 @@ export function applyFree(s, key) {
       s.running = false;
       s.short = true;
       s.compute();
+      break;
+    case 'nextLayer':
+      s.layer = (s.layer + 1) % 4;
+      s.part = null;
+      s.seen = [];
+      s.focus = null;
       break;
     case 'lens':
       s.lens = !s.lens;

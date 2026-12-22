@@ -42,8 +42,8 @@ export function home(shell) {
    [
      'mouse-pointer-click',
      tr(
-       'Ko‘rsatmani o‘qing. Asbob belgisini bosing yoki nishonga sudrang. Boshqaruv panelidan ham foydalanishingiz mumkin.',
-       'Прочтите подсказку. Нажмите на метку или перетащите её к цели. Можно использовать и панель управления.',
+       'Erkin rejimda asbobni javondan stolga sudrang. Asbobni ishlatish uchun idish yoki model ustiga olib boring.',
+       'В свободном режиме перетащите предмет с полки на стол. Для работы поднесите его к сосуду или модели.',
      ),
    ],
    [
