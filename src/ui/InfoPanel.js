@@ -56,7 +56,12 @@ export class InfoPanel {
       const empty =
         (!s.filled && ['titration', 'sodium-water'].includes(s.id)) ||
         (!s.sealed && s.id === 'gas-pressure');
-      const missing = empty || (s.pending && i === 1);
+      const missing =
+        empty ||
+        (s.pending && i === 1) ||
+        (s.unmixed && i === 1) ||
+        (s.id === 'pupil' && !s.setup.ruler && i > 0) ||
+        (s.id === 'pendulum' && !s.cycles && i === 1);
       item.querySelector('b').textContent = missing ? '—' : value.toFixed(decimals);
       item.querySelector('canvas').hidden = !!missing;
       if (missing) return;

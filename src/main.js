@@ -30,7 +30,7 @@ function catalog(tier, subject) {
         .map(
           (l) => `
       <a class="panel" href="#/lab?id=${l.id}&tier=${tier || ''}&subject=${subject}" data-lab="${l.id}">
-        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}${book[l.id] ? icon('circle-check') : ''}</div>
+        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}${book[l.id] && book[l.id].guided !== false ? icon('circle-check') : ''}</div>
         <h2>${tr(...l.name)}</h2><div class="row split"><code>${l.formula}</code>${icon('arrow-right')}</div>
       </a>`,
         )
@@ -51,7 +51,7 @@ function journal() {
      const entry = book[l.id];
      return `<details class="panel"><summary>${tr(...l.name)} <small>${Storage.formatDate(entry.date)}</small></summary>
  <ol>${entry.log.map((row) => `<li>${escape(row.values)}</li>`).join('')}</ol>
- ${l.id === 'frog-anatomy' ? `<p>${tr('4 ta qatlam, 11 ta tuzilma', '4 слоя, 11 структур')}</p>` : ''}
+ ${l.id === 'frog-anatomy' && entry.guided !== false ? `<p>${tr('4 ta qatlam, 11 ta tuzilma', '4 слоя, 11 структур')}</p>` : ''}
  <a class="accent" href="#/lab?id=${l.id}">${icon('rotate-ccw')}${tr('Qayta bajarish', 'Повторить опыт')}</a></details>`;
    })
    .join('')}</section>`;

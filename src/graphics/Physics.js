@@ -108,15 +108,15 @@ export function circuit(objects, mat) {
     const f = motion?.t || 0;
     const eased = f * f * (3 - 2 * f);
     leads.forEach((lead, i) => {
-      const start = i === 1 ? 0 : 2;
-      const length =
-        s.step >= start + 2
-          ? 1
-          : s.step === start + 1
-            ? 0.42 + 0.58 * eased
-            : s.step === start
-              ? 0.42 * eased
-              : 0;
+      const plug = i ? 'positive' : 'negative',
+        wire = i ? 'red' : 'black';
+      const length = s.cables[wire]
+        ? 1
+        : s.cables[plug]
+          ? 0.42 + (motion?.key === wire ? 0.58 * eased : 0)
+          : motion?.key === plug
+            ? 0.42 * eased
+            : 0;
       lead.geometry.setDrawRange(0, Math.round(48 * length) * 60);
       wires[i].visible = length >= 1;
     });

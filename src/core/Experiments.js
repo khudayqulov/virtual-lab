@@ -1,3 +1,4 @@
+import { workshops, initWork, computeWork, tickWork, workMeasures, isWorkshop } from './Workshop.js';
 import { ChemEngine } from './ChemEngine.js';
 import { i18n, t } from '../i18n/index.js';
 export const tr = (uz, ru) => (i18n.getLocale() === 'ru' ? ru : uz);
@@ -74,6 +75,7 @@ export const labs = [
       'Откройте четыре слоя от кожи до скелета. Выберите структуры, чтобы узнать их функции.',
     ],
   },
+  ...workshops,
 ];
 export const isChem = (id) => id === 'sodium-water';
 
@@ -107,9 +109,11 @@ export class Experiment {
     this.short = false;
     this.running = false;
     this.curve = [];
+    initWork(this);
     this.compute();
   }
   compute() {
+    if (isWorkshop(this.id)) return computeWork(this);
     const p = this.params;
     switch (this.id) {
       case 'titration': {
@@ -136,6 +140,7 @@ export class Experiment {
   update(dt) {
     if (!this.running) return;
     this.time += dt;
+    tickWork(this, dt);
     if (this.id === 'human-heart') this.beat = (this.beat + (dt * this.params.bpm) / 60) % 1;
     if (this.id === 'gas-pressure') this.travel = (this.travel || 0) + dt * this.speed * 0.001;
   }
@@ -155,9 +160,12 @@ export function createState(id) {
   state.motion = null;
   state.seen = [];
   state.complete = false;
+  state.free = false;
+  state.cables = { positive: false, negative: false, red: false, black: false };
   return state;
 }
 export function measurements(s) {
+  if (isWorkshop(s.id)) return workMeasures(s);
   switch (s.id) {
     case 'titration':
       return [

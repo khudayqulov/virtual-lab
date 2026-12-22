@@ -3,8 +3,11 @@ import { audio } from '../core/AudioEngine.js';
 import { Storage } from '../core/Storage.js';
 import { t } from '../i18n/index.js';
 import { Renderer } from '../graphics/Renderer.js';
+import { freeAction, applyFree } from '../core/FreeMode.js';
+import { benches } from '../graphics/Benches.js';
+import { Pupil } from '../graphics/Pupil.js';
 import { gas, circuit } from '../graphics/Physics.js';
-import { allowed, commit, note, protocol } from '../core/Activities.js';
+import { allowed, commit, protocol } from '../core/Activities.js';
 import { notebookKey } from './Home.js';
 import { Anatomy, anatomyParts } from '../graphics/Anatomy.js';
 import { icon, button } from './AppShell.js';
@@ -20,9 +23,10 @@ export class Laboratory {
     this.back = back;
     this.state = createState(info.id);
     this.task = task;
-    this.mode = task?.mode || 'free';
-    this.start = performance.now();
-    this.bio = info.subject === 'bio';
+    this.mode = task?.mode === 'exam' ? 'exam' : 'guided';
+    this.started = false;
+    this.bio = ['human-heart', 'frog-anatomy'].includes(info.id);
+    this.flat = this.bio || info.id === 'pupil';
   }
   $(selector) {
     return this.shell.app.querySelector(selector);
@@ -33,7 +37,7 @@ export class Laboratory {
       <div class="title"></div>
       <div class="workspace">
         <div class="viewer">
-          <div class="stage ${this.bio ? 'anatomy' : ''} ${isChem(id) ? 'sodium' : ''}">
+          <div class="stage ${this.flat ? 'anatomy' : ''} ${isChem(id) ? 'sodium' : ''}">
             <canvas id="lab-canvas"></canvas>
             <button class="piston-handle" hidden>${icon('sliders-horizontal', 18)}</button><div class="dropzone" hidden>${icon('target', 30)}</div><button class="hotspot" hidden>${icon('mouse-pointer-click', 20)}</button><div class="hud"></div>
           </div>
@@ -61,16 +65,24 @@ export class Laboratory {
   }
   async initScene() {
     try {
-      this.view = this.bio ? new Anatomy(this.canvas) : new Renderer(this.canvas);
+      this.view = this.bio
+        ? new Anatomy(this.canvas)
+        : this.flat
+          ? new Pupil(this.canvas)
+          : new Renderer(this.canvas);
       const id = this.info.id;
-      await this.view.init(id, this.state, { 'gas-pressure': gas, 'ohms-law': circuit }[id]);
+      await this.view.init(id, this.state, { 'gas-pressure': gas, 'ohms-law': circuit, ...benches }[id]);
       if (this.stopped) return;
       this.ready = true;
       this.view.state = this.state;
-      if (this.bio) this.view.onSelect = (i) => this.respond(i);
+      if (this.bio)
+        this.view.onSelect = (i) => {
+          const s = this.state;
+          if (s.free || protocol(s)[s.step]?.key === 'find') this.respond(i);
+        };
       else {
         this.view.afterDraw = () => this.positionTarget();
-        this.cameraEvents();
+        if (!this.flat) this.cameraEvents();
       }
       controls(this);
       this.refresh();
@@ -113,7 +125,6 @@ export class Laboratory {
       <a class="icon" href="#/${this.back}" aria-label="${t('common.back')}">${icon('arrow-left', 20)}</a>
       <h1>${title}</h1><span class="subject">${icon(this.info.icon, 15)}${t('common.' + this.info.subject)}</span></div>
       <div class="row options">
-        ${sodium ? `<div class="mode">${['free', 'exam'].map((m) => `<button data-mode="${m}" aria-pressed="${this.mode === m}" ${this.task || this.state.phase !== 'idle' || this.state.step || this.state.expired ? 'disabled' : ''}>${icon(m === 'free' ? 'flask-conical' : 'clipboard-check', 16)}${t('common.' + m)}</button>`).join('')}</div>` : ''}
         <button id="guide">${icon('book-open', 17)}${tr('Yo‘riqnoma', 'Инструкция')}</button>
       </div>`;
     this.$('#guide').onclick = () =>
@@ -121,22 +132,11 @@ export class Laboratory {
       <code>${this.info.formula}</code><p>${tr(...this.info.guide)}</p>
       ${sodium ? `<p>${tr('Imtihon uchun 5 daqiqa beriladi. Reaksiyadan keyin 5 ta savolga javob bering.', 'На опыт отводится 5 минут. После реакции ответьте на 5 вопросов.')}</p>` : ''}
       <button class="primary" data-close>${t('common.back')}</button></div>`);
-    this.$('.mode')
-      ?.querySelectorAll('button')
-      .forEach(
-        (el) =>
-          (el.onclick = () => {
-            if (this.mode === el.dataset.mode) return;
-            this.mode = el.dataset.mode;
-            this.start = performance.now();
-            this.translate();
-          }),
-      );
     this.$('.hud').innerHTML =
       `<div class="row status"><span class="light"></span><span id="phase"></span><time></time></div>
       <div class="row view-tools">${button('capture', 'camera', t('common.png'))}${button('full', 'maximize', tr('To‘liq ekran', 'Полный экран'))}</div>
       <code class="formula">${this.info.formula}</code>
-      ${this.bio ? '' : `<div class="zoom">${button('minus', 'minus', tr('Uzoqlashtirish', 'Отдалить'))}${button('center', 'rotate-ccw', tr('Kamerani tiklash', 'Сбросить камеру'))}${button('plus', 'plus', tr('Yaqinlashtirish', 'Приблизить'))}</div>`}`;
+      ${this.flat ? '' : `<div class="zoom">${button('minus', 'minus', tr('Uzoqlashtirish', 'Отдалить'))}${button('center', 'rotate-ccw', tr('Kamerani tiklash', 'Сбросить камеру'))}${button('plus', 'plus', tr('Yaqinlashtirish', 'Приблизить'))}</div>`}`;
     this.$('#capture').onclick = () => {
       if (!this.canvas.dataset.ready) {
         this.shell.showToast(tr('Sahna hali tayyor emas', 'Сцена ещё не готова'));
@@ -174,8 +174,31 @@ export class Laboratory {
     controls(this);
     this.refresh();
   }
-  reset() {
+  begin() {
+    if (!this.ready || this.started) return;
+    this.started = true;
+    this.start = this.last = performance.now();
+    this.state.free = this.mode === 'free';
+    audio.play('click');
+    controls(this);
+    this.refresh();
+    if (matchMedia('(max-width:760px)').matches) this.$('.stage').scrollIntoView({ block: 'start' });
+  }
+  reset(trial = false) {
+    const last = this.state;
     this.state = createState(this.info.id);
+    this.started = trial;
+    if (trial) {
+      this.state.free = true;
+      this.mode = 'free';
+      this.state.log = last.log;
+      this.state.protected = last.protected;
+      this.state.safety = { ...last.safety };
+    } else if (this.task) this.mode = this.task.mode === 'exam' ? 'exam' : 'guided';
+    this.target = null;
+    this.notes = '';
+    this.$('.notes').replaceChildren();
+    this.$('time').textContent = '';
     this.$('.dropzone').hidden = true;
     if (this.view) this.view.state = this.state;
     this.start = performance.now();
@@ -183,10 +206,65 @@ export class Laboratory {
     this.gauges = new InfoPanel(this.$('.readings'), this.state);
     this.translate();
   }
-  bindTool(key) {
-    const handle = this.$('.hotspot');
+  sceneTools(tools) {
+    this.$('.stage')
+      .querySelectorAll('.aux-tool')
+      .forEach((el) => el.remove());
+    const first = this.$('.hotspot');
+    first.hidden = true;
+    this.handles = [];
+    this.target = null;
+    if (!this.view?.project) return;
+    const items = tools.filter((a) => a?.target);
+    for (const tool of items) {
+      const handle = this.handles.length ? first.cloneNode(true) : first;
+      if (handle !== first) {
+        handle.classList.add('aux-tool');
+        this.$('.stage').append(handle);
+      }
+      handle.title = tool.label;
+      handle.dataset.scene = tool.key;
+      handle.setAttribute('aria-label', tool.label);
+      handle.innerHTML = icon(
+        {
+          sample: 'pipette',
+          indicator: 'pipette',
+          fill: 'droplets',
+          cut: 'scissors',
+          lift: 'move-3d',
+          positive: 'plus',
+          negative: 'minus',
+          power: 'zap',
+          release: 'play',
+          stopWatch: 'timer',
+          stir: 'move-3d',
+          inhale: 'wind',
+          exhale: 'wind',
+        }[tool.key] || 'mouse-pointer-click',
+        19,
+      );
+      this.target = tool.target;
+      this.handles.push({ handle, tool });
+      this.bindTool(tool.key, handle);
+    }
+    this.positionTarget();
+  }
+  bindTool(key, handle) {
     const dest = this.$('.dropzone');
     const end = {
+      draw: [1.11, 1.5, 0],
+      inhale: [0, 0.22, 0.8],
+      exhale: [0, 1.23, 0.8],
+      sample: [-1.32, 2.21, 0.08],
+      dispense: [0, 1.71, 0],
+      dilute: [0, 1.5, 0],
+      funnel: [0.65, 2.34, 0],
+      decant: [0.65, 2.54, 0],
+      hang: [0, 1.85, 0],
+      reload: [0, 1.85, 0],
+      bob: [0, 2.92 - this.state.params.length * 0.023, 0],
+      left: [-0.56, 2, 0],
+      right: [0.56, 2, 0],
       indicator: [0.18, 1.91, 0.14],
       cut: [-1.64, 0.18, 1.25],
       take: [-1.61, 0.18, 1.25],
@@ -225,7 +303,8 @@ export class Laboratory {
         if (m.type === 'pointerup' && Math.hypot(toX - m.clientX, toY - m.clientY) < 49) this.act(key);
         else {
           requestAnimationFrame(() => {
-            if (this.target && this.panel.dataset.step === key) handle.onclick = () => this.act(key);
+            if (this.target && (this.panel.dataset.step === key || this.state.free))
+              handle.onclick = () => this.act(key);
           });
           this.shell.showToast(
             tr(
@@ -273,19 +352,39 @@ export class Laboratory {
       piston.style.top = y + '%';
       piston.textContent = this.state.params.litres + ' L';
     }
-    const hot = this.$('.hotspot');
-    if (!hot || !this.target || !this.view?.project) return;
-    const [x, y] = this.view.project(this.target);
-    hot.hidden = x < 3 || x > 97 || y < 4 || y > 96;
-    hot.style.left = x + '%';
-    hot.style.top = y + '%';
+    if (!this.target || !this.view?.project) return;
+    const used = [];
+    for (const { handle, tool } of this.handles) {
+      const s = this.state;
+      let point = tool.target;
+      if (s.id === 'pendulum' && ['draw', 'release'].includes(tool.key)) {
+        const angle = (s.swing * Math.PI) / 180,
+          length = s.params.length * 0.023;
+        point = [Math.sin(angle) * length, 2.89 - Math.cos(angle) * length, 0.06];
+      }
+      if (s.id === 'spring' && tool.key === 'unhang') point = [0, 1.64 - 0.05 * s.extension, 0];
+      const [x, y] = this.view.project(point);
+      const overlap = used.some(
+        ([xx, yy]) =>
+          Math.hypot(
+            ((xx - x) * this.canvas.clientWidth) / 100,
+            ((yy - y) * this.canvas.clientHeight) / 100,
+          ) < 42,
+      );
+      handle.hidden = x < 3 || x > 97 || y < 4 || y > 96 || overlap;
+      if (!handle.hidden) used.push([x, y]);
+      handle.style.left = x + '%';
+      handle.style.top = y + '%';
+    }
   }
   respond(i) {
     const s = this.state,
       a = protocol(s)[s.step];
-    if (!this.ready || s.motion || s.expired) return;
-    if (s.complete && this.bio) {
+    if (!this.started || !this.ready || s.motion || s.expired) return;
+    if (s.free && this.bio) {
       s.part = i;
+      s.focus = null;
+      if (!s.seen.includes(i)) s.seen.push(i);
       controls(this);
       this.refresh();
       return;
@@ -315,8 +414,16 @@ export class Laboratory {
       if (s.report) return new PDFModal(this.shell).show(s.report);
       return this.quiz();
     }
-    const a = protocol(s)[s.step];
-    if (!this.ready || !allowed(s, a) || a.key !== key || ['choose', 'find'].includes(key)) return;
+    const a = s.free ? freeAction(s, key) : protocol(s)[s.step];
+    if (
+      !this.started ||
+      !this.ready ||
+      !a ||
+      (!s.free && !allowed(s, a)) ||
+      a.key !== key ||
+      ['choose', 'find'].includes(key)
+    )
+      return;
     audio.play(['fill', 'burette', 'charge'].includes(key) ? 'pour' : key === 'dose' ? 'drop' : 'click');
     if (!a.duration || (key === 'indicator' && s.params.indicator === 'none'))
       return this.finishStep(key);
@@ -329,12 +436,18 @@ export class Laboratory {
   finishStep(key, answer) {
     const s = this.state;
     s.motion = null;
-    commit(s, key, answer);
-    if (key === 'protect')
-      this.$('.mode')
-        ?.querySelectorAll('button')
-        .forEach((el) => (el.disabled = true));
-    if (s.step === protocol(s).length && s.phase !== 'react') this.complete();
+    if (s.free) {
+      applyFree(s, key);
+      if (key === 'record' || key === 'measure') this.save();
+      if (key === 'short') {
+        audio.play('arc');
+        this.shell.showToast(tr('Himoya zanjirni uzdi', 'Защита разомкнула цепь'));
+      }
+    } else {
+      commit(s, key, answer);
+      if (s.step === protocol(s).length && s.phase !== 'react') this.complete();
+      else if (key === 'record' || key === 'measure') this.save();
+    }
     controls(this);
     this.refresh();
   }
@@ -342,12 +455,19 @@ export class Laboratory {
     const s = this.state;
     if (s.complete) return;
     s.complete = true;
-    if (isChem(s.id)) note(s);
     audio.play('ok');
+    s.free = true;
+    this.save();
+    if (this.mode === 'exam') this.quiz();
+  }
+  save() {
+    const s = this.state;
     const key = notebookKey();
+    const book = Storage.get(key, {});
+    const prev = book[s.id];
     const saved = Storage.set(key, {
-      ...Storage.get(key, {}),
-      [s.id]: { date: Date.now(), log: s.log },
+      ...book,
+      [s.id]: { date: Date.now(), log: s.log, guided: s.complete || !!(prev && prev.guided !== false) },
     });
     if (!saved)
       this.shell.showToast(
@@ -356,8 +476,9 @@ export class Laboratory {
       );
   }
   advance(dt, now) {
+    if (!this.started) return;
     const s = this.state;
-    if (this.mode === 'exam' && !s.expired && s.phase !== 'done' && now - this.start >= 300000) {
+    if (this.mode === 'exam' && !s.expired && !s.complete && now - this.start >= 300000) {
       s.expired = true;
       s.motion = null;
       s.burning = false;
@@ -373,13 +494,15 @@ export class Laboratory {
     const time =
       this.mode === 'exam'
         ? Math.max(0, 300 - Math.floor((now - this.start) / 1000))
-        : Math.floor(s.time);
-    if (this.mode !== 'exam' || s.phase !== 'done' || !this.$('time').textContent) {
+        : Math.floor((now - this.start) / 1000);
+    if (this.mode !== 'exam' || !s.complete || !this.$('time').textContent) {
       const text = [Math.floor(time / 60), time % 60].map((v) => String(v).padStart(2, '0')).join(':');
       if (text !== this.$('time').textContent) this.$('time').textContent = text;
     }
     if (s.motion) {
       s.motion.t = Math.min(1, s.motion.t + Math.min(dt, 0.2) / s.motion.duration);
+      const progress = this.$('.motion-progress');
+      if (progress) progress.value = s.motion.t;
       if (s.motion.t >= 1) this.finishStep(s.motion.key);
       else this.refresh();
       return;
@@ -397,13 +520,13 @@ export class Laboratory {
       }
       audio.setFizz(s.rate / 75);
       if (s.phase !== 'react') {
-        if (s.phase === 'done') this.complete();
         controls(this);
-        if (s.phase === 'done' && this.mode === 'exam') this.quiz();
       }
     } else {
-      const previous = s.beat;
+      const previous = s.beat,
+        cycles = s.cycles;
       s.update(dt);
+      if (s.id === 'pendulum' && !cycles && s.cycles) controls(this);
       if (s.beat < previous) audio.play('thump');
     }
     this.refresh();
@@ -414,19 +537,27 @@ export class Laboratory {
     this.gauges.update();
     const curve = this.$('#curve');
     if (curve) plot(curve, s);
-    const phase = s.complete
-      ? tr('Yakunlandi', 'Завершено')
-      : s.expired
-        ? t('common.timeUp')
-        : s.broke
-          ? tr('Idish sindi', 'Стакан разбит')
-          : s.phase === 'done'
-            ? tr('Yakunlandi', 'Завершено')
-            : s.phase === 'react' || s.running
-              ? tr('Jarayonda', 'В процессе')
-              : s.motion
-                ? tr('Jarayonda', 'В процессе')
-                : tr('Tayyor', 'Готово');
+    this.$('.readings').hidden = !this.started || !this.$('.readings').children.length;
+    if (!this.started) {
+      this.$('time').textContent = this.mode === 'exam' ? '05:00' : '';
+    }
+    const phase = !this.started
+      ? tr('Tayyor', 'Готово')
+      : s.free && s.phase !== 'react' && !s.broke
+        ? tr('Erkin rejim', 'Свободно')
+        : s.complete
+          ? tr('Yakunlandi', 'Завершено')
+          : s.expired
+            ? t('common.timeUp')
+            : s.broke
+              ? tr('Idish sindi', 'Стакан разбит')
+              : s.phase === 'done'
+                ? tr('Natija tayyor', 'Есть результат')
+                : s.phase === 'react' || s.running
+                  ? tr('Jarayonda', 'В процессе')
+                  : s.motion
+                    ? tr('Jarayonda', 'В процессе')
+                    : tr('Tayyor', 'Готово');
     const label = this.$('#phase');
     if (label.textContent !== phase) label.textContent = phase;
     if (s.events && this.eventCount !== s.events.length) {

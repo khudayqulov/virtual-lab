@@ -91,6 +91,18 @@ export class Anatomy {
     this.observer.observe(this.canvas);
     this.resize();
     this.canvas.dataset.ready = 'true';
+    this.canvas.onpointermove = (event) => {
+      if (!this.state.lens) return;
+      const scale = Math.min(
+        (this.canvas.clientWidth * 2) / this.canvas.width,
+        this.canvas.clientHeight / 370,
+      );
+      this.state.focus = [
+        (event.offsetX - this.canvas.clientWidth / 2) / scale,
+        (event.offsetY - this.canvas.clientHeight / 2) / scale,
+      ];
+      this.draw();
+    };
     this.canvas.onclick = (e) => {
       const scale = Math.min(
         (2 * this.canvas.clientWidth) / this.canvas.width,
@@ -241,6 +253,36 @@ export class Anatomy {
       ][s.layer];
     }
     this.positions = positions;
+    if (s.id === 'frog-anatomy') this.canvas.style.touchAction = s.lens ? 'none' : 'pan-y';
+    if (s.lens && s.id === 'frog-anatomy') {
+      const [dx, dy] = s.focus || positions[s.part ?? 0];
+      const x = Math.max(-140, Math.min(140, dx)),
+        y = Math.max(-140, Math.min(140, dy));
+      const tile = this.atlas.naturalWidth / 2;
+      c.save();
+      c.beginPath();
+      c.arc(x, y, 67, 0, 2 * Math.PI);
+      c.clip();
+      c.drawImage(
+        this.atlas,
+        (s.layer % 2) * tile,
+        Math.floor(s.layer / 2) * tile,
+        tile,
+        tile,
+        -462.5 - 1.5 * x,
+        -457.5 - 1.5 * y,
+        925,
+        925,
+      );
+      c.restore();
+      c.strokeStyle = '#6fe7da';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(x, y, 67, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+      return;
+    }
     if (!s.motion)
       positions.forEach(([x, y], i) => {
         const seen = s.seen.includes(i);
@@ -272,5 +314,6 @@ export class Anatomy {
     this.disposed = true;
     this.observer?.disconnect();
     this.canvas.onclick = null;
+    this.canvas.onpointermove = null;
   }
 }

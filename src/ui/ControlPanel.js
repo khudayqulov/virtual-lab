@@ -5,7 +5,10 @@ import { icon, button } from './AppShell.js';
 
 import { protocol, allowed, conclusion } from '../core/Activities.js';
 import { audio } from '../core/AudioEngine.js';
+import { freeControls, freeAction, suggestion } from '../core/FreeMode.js';
+import { isWorkshop, parameters } from '../core/Workshop.js';
 function ranges(id) {
+  if (isWorkshop(id)) return parameters(id);
   switch (id) {
     case 'titration':
       return [
@@ -51,6 +54,42 @@ function ppe(s) {
     )
     .join('')}</div>`;
 }
+const labelMode = (key) =>
+  key === 'guided'
+    ? tr('Bosqichma-bosqich', 'По шагам')
+    : key === 'free'
+      ? tr('Erkin tajriba', 'Свободный опыт')
+      : tr('Imtihon', 'Экзамен');
+function entrance(lab, all) {
+  const p = lab.panel;
+  const modes = lab.task ? [lab.mode] : ['guided', 'free', ...(isChem(lab.info.id) ? ['exam'] : [])];
+  p.dataset.step = 'welcome';
+  lab.$('time').textContent = lab.mode === 'exam' ? '05:00' : '';
+  p.oninput = p.onchange = null;
+  lab.sceneTools([]);
+  lab.$('.hotspot').hidden = lab.$('.piston-handle').hidden = true;
+  p.innerHTML = `<div class="row panel-head"><h2>${icon('book-open')}${tr('Tajriba oldidan', 'Перед опытом')}</h2></div>
+ <p class="intro-lab">${tr(...lab.info.guide)}</p>
+ <div class="paths">${modes
+   .map(
+     (key) => `<button data-mode="${key}" aria-pressed="${lab.mode === key}">
+ ${icon(key === 'free' ? 'move-3d' : key === 'exam' ? 'timer' : 'clipboard-list', 20)}
+ <span><strong>${labelMode(key)}</strong><small>${key === 'guided' ? tr(all.length + ' qadam va savollar', all.length + ' шагов с вопросами') : key === 'free' ? tr('Asboblarni o‘zingiz tanlang', 'Вы сами выбираете инструменты') : tr('5 daqiqa · 5 savol', '5 минут · 5 вопросов')}</small></span>${icon(lab.mode === key ? 'circle-check' : 'circle-dot', 17)}</button>`,
+   )
+   .join('')}</div>
+ <button class="primary" id="btn-begin" ${lab.ready ? '' : 'disabled'}>${icon('play')}${tr('Tajribani boshlash', 'Начать опыт')}</button>
+ ${lab.ready ? '' : `<small role="status">${tr('Sahna yuklanmoqda…', 'Загрузка сцены…')}</small>`}`;
+  p.onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.mode) {
+      lab.mode = btn.dataset.mode;
+      entrance(lab, all);
+    }
+    if (btn.id === 'btn-begin') lab.begin();
+  };
+}
+
 const markers = ['A', 'B', 'C', 'D'];
 export function controls(lab) {
   const s = lab.state,
@@ -58,53 +97,47 @@ export function controls(lab) {
     id = s.id,
     na = isChem(id),
     all = protocol(s);
-  const a = all[s.step],
-    key = a?.key;
-  const end = s.complete,
+  if (!lab.started) return entrance(lab, all);
+  const free = s.free,
     blocked = s.expired || s.broke,
-    waiting = !!s.motion || s.phase === 'react';
-  const ready = lab.ready && !waiting && !blocked;
+    waiting = !!s.motion || s.phase === 'react',
+    ready = lab.ready && !waiting && !blocked;
+  const menu = free ? freeControls(s) : null;
+  const a = free ? menu.actions[0] : all[s.step],
+    key = a?.key;
+  const fields = ranges(id).filter(([k]) => (free ? menu.fields : a?.keys)?.includes(k));
   const part = lab.bio && s.part != null ? anatomyParts(s)[s.part] : null;
-  const title = blocked
-    ? t('common.reset')
-    : end
-      ? tr('Tajriba yakunlandi', 'Опыт завершён')
-      : tr('Qadam', 'Шаг') + ' ' + Math.min(s.step + 1, all.length) + ' / ' + all.length;
   const prompt = s.expired
     ? t('common.timeUp')
     : s.broke
-      ? tr('Idish shikastlandi. Tajribani qayta boshlang.', 'Стакан повреждён. Начните опыт заново.')
-      : end
-        ? conclusion(s)
-        : s.phase === 'react'
-          ? tr(
-              'Pufakchalar chiqishini va pH o‘zgarishini kuzating.',
-              'Наблюдайте за пузырьками и изменением pH.',
-            )
+      ? tr('Idish shikastlandi. Yangi sinovni boshlang.', 'Стакан повреждён. Начните новый опыт.')
+      : s.phase === 'react'
+        ? tr('Pufakchalar, rang va haroratni kuzating.', 'Следите за пузырьками, цветом и температурой.')
+        : free && key !== 'protect'
+          ? ''
           : a?.prompt;
-  const fields = ranges(id).filter(([k]) => (end ? !na && id !== 'titration' : a?.keys?.includes(k)));
-  const canToggle = end && ['ohms-law', 'human-heart', 'gas-pressure'].includes(id);
-  const label = na ? (s.report ? t('quiz.pdf') : t('lab.quiz')) : tr('Boshqa tajriba', 'Другой опыт');
-  const buttonText = blocked
-    ? t('common.reset')
-    : end
-      ? label
-      : !lab.ready
-        ? tr('Yuklanmoqda…', 'Загрузка…')
-        : s.phase === 'react'
-          ? tr('Reaksiya ketmoqda', 'Идёт реакция')
-          : key === 'indicator' && s.params.indicator === 'none'
-            ? tr('Indikatorsiz davom etish', 'Без индикатора')
-            : a?.label;
-  const action = blocked ? 'reset' : end ? (na ? 'quiz' : 'catalog') : key;
-  p.dataset.step = action || 'observe';
-  p.innerHTML = `<div class="row split panel-head"><h2>${icon(end ? 'circle-check' : 'clipboard-list', 20)}${title}</h2>
+  const text =
+    key === 'indicator' && s.params.indicator === 'none'
+      ? tr('Indikatorsiz davom etish', 'Без индикатора')
+      : a?.label;
+  const title = free
+    ? labelMode('free')
+    : tr('Qadam', 'Шаг') + ' ' + Math.min(s.step + 1, all.length) + ' / ' + all.length;
+  const can = (k) => ready && (free ? !!freeAction(s, k) : allowed(s, a));
+  const headings = free
+    ? ''
+    : `<div class="progress-track">${all.map((_, i) => `<i class="${i < s.step ? 'past' : i === s.step ? 'now' : ''}"></i>`).join('')}</div>`;
+  p.dataset.step = blocked ? 'reset' : free ? 'free' : key || 'observe';
+  p.innerHTML = `<div class="row split panel-head"><h2>${icon(free ? 'move-3d' : 'clipboard-list', 20)}${title}</h2>
  ${na && key === 'protect' ? button('btn-random', 'dice-5', t('common.rnd')) : ''}${button('btn-reset', 'rotate-ccw', t('common.reset'))}</div>
- <div class="progress-track" aria-hidden="true">${all.map((_, i) => `<i class="${i < s.step ? 'past' : i === s.step ? 'now' : ''}"></i>`).join('')}</div>
- <div class="instruction" aria-live="polite">${prompt}</div>
- ${['take', 'cut', 'lift', 'indicator', 'red', 'black'].includes(key) && !waiting && !blocked && lab.view && s.params.indicator !== 'none' ? `<div class="row drag-help">${icon('move-3d', 17)}${tr('Belgini sudrang yoki bosing', 'Перетащите метку или нажмите')}</div>` : ''}
+ ${headings}
+ ${s.complete ? `<div class="completed"><strong>${icon('circle-check', 16)}${tr('Amaliyot yakunlandi', 'Практика завершена')}</strong>${conclusion(s)}</div>` : ''}
+ ${free && key !== 'protect' && !blocked ? `<p class="free-caption">${suggestion(s)}</p>` : ''}
+ ${prompt ? `<div class="instruction" aria-live="polite">${prompt}</div>` : ''}
+ ${free && s.lens ? `<p class="finding">${tr('Lupani tasvir ustida yurgizing yoki a’zoni tanlang.', 'Ведите лупу по изображению или выберите орган.')}</p>` : ''}
+ ${s.motion ? `<progress class="motion-progress" max="1" value="${s.motion.t}"></progress>` : s.phase === 'react' ? '<progress class="reaction-progress"></progress>' : ''}
  ${part ? `<p class="finding"><strong>${part[0]}</strong> · ${part[1]}</p>` : ''}
- ${!blocked && key === 'protect' ? ppe(s) : ''}
+ ${key === 'protect' && !blocked ? ppe(s) : ''}
  ${
    fields.length && !blocked
      ? `<div class="inputs">${fields
@@ -117,7 +150,7 @@ export function controls(lab) {
      : ''
  }
  ${
-   key === 'indicator' && na && !blocked
+   na && !blocked && (key === 'indicator' || (free && s.filled))
      ? `<label class="indicator">${tr('Indikator', 'Индикатор')}<select id="indicator" ${waiting ? 'disabled' : ''}>
  ${[
    ['phenol', t('tools.ff')],
@@ -132,10 +165,10 @@ export function controls(lab) {
      : ''
  }
  ${na && (key === 'protect' || s.phase === 'react') && !blocked ? `<div class="row protections">${[key === 'protect' ? 'shield' : 'lid'].map((k) => `<label class="row"><input type="checkbox" role="switch" data-option="${k}" ${s.params[k] ? 'checked' : ''}>${t('tools.' + k)}</label>`).join('')}</div>` : ''}
- ${id === 'titration' && s.indicated ? `<p class="finding">${tr('Fenolftalein', 'Фенолфталеин')} · ${s.pink ? tr('pushti', 'розовый') : tr('rangsiz', 'бесцветный')}<br>NaOH · ${(s.volume + (s.pending || 0)).toFixed(1)} mL</p>` : ''}
+ ${id === 'titration' && s.indicated ? `<p class="finding">${tr('Fenolftalein', 'Фенолфталеин')} · ${s.pink ? tr('pushti', 'розовый') : tr('rangsiz', 'бесцветный')} · ${(s.volume + (s.pending || 0)).toFixed(1)} mL</p>` : ''}
  ${
    id === 'frog-anatomy'
-     ? end
+     ? free
        ? `<select id="layer" aria-label="${tr('Qatlam', 'Слой')}">${layers()
            .map((l, i) => `<option value="${i}" ${i === s.layer ? 'selected' : ''}>${l}</option>`)
            .join('')}</select>`
@@ -144,27 +177,34 @@ export function controls(lab) {
  }
  ${!blocked && key === 'choose' ? `<div class="answers">${a.answers.map((v, i) => `<button data-answer="${i}">${v}</button>`).join('')}</div>` : ''}
  ${
-   lab.bio && (key === 'find' || end)
-     ? `<div class="markers ${end ? 'review' : ''}">${anatomyParts(s)
+   lab.bio && (key === 'find' || free)
+     ? `<div class="markers ${free ? 'review' : ''}">${anatomyParts(s)
          .map(
            ([v], i) =>
-             `<button data-part="${i}" class="${s.seen.includes(i) ? 'selected' : ''}">${end ? v : markers[i]}</button>`,
+             `<button data-part="${i}" class="${s.part === i || (!free && s.seen.includes(i)) ? 'selected' : ''}">${free ? v : markers[i]}</button>`,
          )
          .join('')}</div>`
      : ''
  }
- <p class="hint" role="status" hidden></p>${end ? `<a href="#/profile" class="row accent open-book">${icon('notebook-pen', 16)}${tr('Daftarni ochish', 'Открыть журнал')}${icon('arrow-up-right', 16)}</a>` : ''}
+ <p class="hint" role="status" hidden></p>
+ ${!free && ['resize', 'reload', 'stopWatch'].includes(key) ? `<p class="condition">${key === 'stopWatch' ? tr('Bir to‘liq tebranishni kuting.', 'Дождитесь полного колебания.') : tr('Qiymatni o‘zgartiring.', 'Измените значение.')}</p>` : ''}
+ ${!blocked && free ? `<div class="tool-grid">${menu.actions.map((tool) => `<button class="${tool.key === key ? 'primary' : ''}" id="btn-${tool.key}" data-tool="${tool.key}" ${can(tool.key) ? '' : 'disabled'}>${icon(tool.key === 'record' ? 'notebook-pen' : tool.key === 'protect' ? 'shield-check' : 'circle-dot', 16)}${tool.label}</button>`).join('')}</div>` : ''}
+ ${!free && !blocked && text ? `<button class="primary" id="btn-${key}" data-tool="${key}" data-action ${can(key) ? '' : 'disabled'}>${icon(waiting ? 'timer' : key === 'record' ? 'notebook-pen' : 'arrow-right', 18)}${text}</button>` : ''}
+ ${s.complete && na ? `<button id="btn-quiz">${icon('clipboard-check')}${s.report ? t('quiz.pdf') : t('lab.quiz')}</button>` : ''}
+ ${free || blocked ? `<button id="fresh" ${waiting ? 'disabled' : ''}>${icon('rotate-ccw')}${tr('Yangi sinov', 'Новый опыт')}</button>` : ''}
+ ${!free && !lab.task && lab.mode !== 'exam' && !blocked ? `<button class="link-mode" id="go-free" ${waiting ? 'disabled' : ''}>${icon('move-3d', 16)}${tr('Erkin rejimga o‘tish', 'Перейти в свободный режим')}</button>` : ''}
+ ${free ? `<button class="link-mode" id="guided" ${s.motion ? 'disabled' : ''}>${icon('clipboard-list', 16)}${tr('Bosqichma-bosqich qayta boshlash', 'Начать заново по шагам')}</button>` : ''}
  ${s.log.length ? `<div class="journal"><h3>${icon('notebook-pen', 17)}${tr('Kuzatuv daftari', 'Журнал')} · ${s.log.length}</h3><ol>${s.log.map((row) => `<li>${row.values}</li>`).join('')}</ol></div>` : ''}
- ${canToggle ? `<button id="toggle">${icon(s.running ? 'pause' : 'play')}${s.running ? tr('To‘xtatish', 'Остановить') : tr('Ishga tushirish', 'Запустить')}</button>` : ''}
- ${end && id === 'ohms-law' && s.running ? `<button id="short">${tr('Qisqa tutashuvni sinash', 'Проверить защиту')}</button>` : ''}
- ${end && id === 'titration' && s.volume < 50 ? `<button id="extra">${tr('Yana bir porsiya', 'Ещё порция')}</button>` : ''}
- ${buttonText ? `<div class="actions"><button class="primary" id="btn-${action}" data-action ${blocked || end || (ready && allowed(s, a)) ? '' : 'disabled'}>${icon(blocked ? 'rotate-ccw' : key === 'record' ? 'notebook-pen' : waiting ? 'timer' : 'arrow-right', 18)}${buttonText}</button></div>` : ''}`;
+ ${s.complete || s.log.length ? `<a href="#/profile" class="row accent open-book">${icon('notebook-pen', 16)}${tr('Daftarni ochish', 'Открыть журнал')}${icon('arrow-up-right', 16)}</a>` : ''}
+ ${free ? `<a href="#/${lab.back}">${tr('Boshqa tajriba', 'Другой опыт')}${icon('arrow-right', 16)}</a>` : ''}`;
   const ol = p.querySelector('ol');
   if (ol) ol.scrollTop = ol.scrollHeight;
   const update = () => {
-    const btn = p.querySelector('[data-action]');
-    if (btn && !end && !blocked) btn.disabled = !ready || !allowed(s, a);
+    p.querySelectorAll('[data-tool]').forEach((el) => (el.disabled = !can(el.dataset.tool)));
+    const msg = p.querySelector('.condition');
+    if (msg) msg.hidden = can(key);
   };
+  update();
   p.oninput = (e) => {
     const el = e.target,
       k = el.dataset.key;
@@ -173,6 +213,10 @@ export function controls(lab) {
     if (na) s.setParams({ [k]: v });
     else {
       s.params[k] = v;
+      if (id === 'pendulum') {
+        s.cycles = 0;
+        if (s.setup.draw) s.swing = s.params.angle;
+      }
       s.compute();
     }
     el.previousElementSibling.querySelector('output').textContent = v + ' ' + el.dataset.unit;
@@ -190,52 +234,51 @@ export function controls(lab) {
     if (el.dataset.option) s.params[el.dataset.option] = el.checked;
     if (el.id === 'indicator') {
       s.params.indicator = el.value;
+      s.drops = 0;
+      s.pink = false;
       controls(lab);
     }
     if (el.id === 'layer') {
       s.layer = +el.value;
       s.part = null;
+      s.focus = null;
       s.seen = [];
       controls(lab);
     }
+    if (free && ['dilution', 'pendulum'].includes(id) && el.dataset.key) controls(lab);
+    if (!free && el.dataset.key && a?.target) lab.sceneTools(can(key) ? [a] : []);
     lab.refresh();
   };
   p.onclick = (e) => {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
     if (el.id === 'btn-reset') return lab.reset();
-    if (el.id === 'btn-random') {
+    if (el.id === 'fresh') return lab.reset(free);
+    if (el.id === 'go-free') {
+      s.free = true;
+      lab.mode = 'free';
+    } else if (el.id === 'guided') {
+      lab.mode = 'guided';
+      return lab.reset();
+    } else if (el.id === 'btn-quiz') return lab.act('quiz');
+    else if (el.id === 'btn-random') {
       s.randomize();
       s.params.indicator = 'phenol';
     } else if (el.dataset.answer !== undefined) return lab.respond(+el.dataset.answer);
     else if (el.dataset.part !== undefined) return lab.respond(+el.dataset.part);
-    else if (el.hasAttribute('data-action')) return lab.act(action);
-    else if (el.id === 'toggle') s.act();
-    else if (el.id === 'short') {
-      s.running = false;
-      s.short = true;
-      s.compute();
-      audio.play('arc');
-      lab.shell.showToast(tr('Himoya zanjirni uzdi', 'Защита разомкнула цепь'));
-    } else if (el.id === 'extra') {
-      s.complete = false;
-      s.step = all.findIndex((a) => a.key === 'dose');
-      s.params.dose = 0.1;
-    }
+    else if (el.dataset.tool) return lab.act(el.dataset.tool);
     controls(lab);
     lab.refresh();
   };
-  lab.target =
-    ready && a?.target && allowed(s, a) && !(key === 'indicator' && s.params.indicator === 'none')
-      ? a.target
-      : null;
   lab.bindPiston();
-  const hot = lab.$('.hotspot');
-  hot.hidden = true;
-  if (lab.target) {
-    hot.title = buttonText;
-    hot.setAttribute('aria-label', buttonText);
-    lab.bindTool(action);
-    lab.positionTarget();
-  }
+  lab.sceneTools(
+    ready
+      ? (free ? menu.actions : [a]).filter(
+          (tool) =>
+            tool?.target &&
+            can(tool.key) &&
+            !(tool.key === 'indicator' && s.params.indicator === 'none'),
+        )
+      : [],
+  );
 }

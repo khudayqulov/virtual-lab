@@ -22,18 +22,41 @@ Python 3 va WebGL 2 ishlaydigan brauzer kerak. Server ES modullar va lokal resur
 
 ## Boshqaruv
 
-Bosh sahifa → fanni tanlang → tajribani oching. Har qadamdagi ko‘rsatma amaldan keyin yangilanadi. Belgini asbob ustidan nishonga sudrang yoki ustiga bosing. Boshqaruv panelidagi tugmalar bilan ham tajribani bajarish mumkin.
+Bosh sahifa → fanni tanlang → tajribani oching → rejimni tanlang → **Tajribani boshlash**. Tugma bosilguncha vaqt hisoblanmaydi.
+
+- **Bosqichma-bosqich** rejimida har bir amalni bajaring. Asbob belgisini bosing, harakatlanuvchi belgini nishonga sudrang yoki boshqaruv panelidan foydalaning. Natijani taxmin qiling, o‘lchang va yozing. Oxirgi qadamdan so‘ng erkin rejim ochiladi.
+- **Erkin tajriba** rejimida mavjud asboblarni o‘zingiz tanlang. Kerakli qismlar ulangach yoki idish tayyorlangach tegishli amallar ochiladi. Kimyoda avval himoya vositalarini tanlang. Mashq davomida erkin rejimga o‘tish mumkin. Tugallanmagan mashq bajarilgan deb belgilanmaydi.
+- **Yangi sinov** ish joyini yangilaydi va shu mashg‘ulotdagi o‘lchovlarni saqlaydi. Oddiy qayta boshlash tugmasi rejim tanlashga qaytaradi.
+
+## 12 ta tajriba
+
+### Kimyo
 
 - Natriy va suv → himoya vositalarini tanlang → suvni o‘lchang → indikatorni tanlang → virtual asboblar bilan namunani ko‘chiring → pH o‘zgarishini taxmin qiling → reaksiya va ko‘rsatkichlarni kuzating. Faqat virtual modelda bajaring. Qiymatlar taxminiy.
 - Titrlash → kislota va indikatorni qo‘shing → byuretkani to‘ldiring → ishqor qo‘shing → aralashtiring → pH ni o‘lchang. Ekvivalentlik nuqtasigacha har bir porsiyada sikl takrorlanadi.
+- Eritmani suyultirish → namunani o‘lchang → stakanga o‘tkazing → boshlang‘ich natijani yozing → suvni o‘lchab qo‘shing → aralashtiring va konsentratsiyani solishtiring.
+- Qum va suvni ajratish → aralashmani tayyorlang → voronka va filtrni joylang → aralashmani quying → filtratni yig‘ing. Modelda qum donalari o‘lchami 100–500 µm oralig‘ida bir tekis taqsimlangan.
+
+### Fizika
+
 - Om qonuni → simlarni ulang → kalitni yoping → birinchi o‘lchovni yozing → kuchlanishni o‘zgartiring → keyingi natijani yozing → zanjirni uzing. Modelda lampaning qarshiligi haroratga bog‘liq emas.
 - Gaz bosimi → gaz kiriting → porshenni o‘rnating → hajmni kamaytiring → haroratni oshiring. Porshenni bevosita sudrash ham mumkin.
+- Matematik mayatnik → ipni mahkamlang → yukni osing → tortib qo‘yib yuboring → to‘liq tebranishdan so‘ng sekundomerni to‘xtating → boshqa uzunlikda takrorlang. Erkin rejimda gravitatsiyani ham o‘zgartiring.
+- Prujina va Guk qonuni → prujinani o‘rnating → shkalani nolga sozlang → har bir yukni alohida osib, cho‘zilishni o‘lchang va yukni yeching.
+
+### Biologiya
+
 - Odam yuragi → qon oqimi tartibida to‘rtta kamerani toping → pulsni o‘zgartiring va ikki o‘lchovni solishtiring. EKG o‘quv modeli sifatida chiziladi.
 - Qurbaqa → rasmda yoki harfli tugmalar bilan 4 qatlamdagi 11 tuzilmani toping. Yakunda barcha qatlamlarni erkin ko‘rib chiqish mumkin.
+- Nafas olish modeli → nay, sharlar va membranani o‘rnating → nafas olish va chiqarishdagi hajm farqini solishtiring. Erkin rejimda havo sizishini tekshiring.
+- Ko‘z qorachig‘i refleksi → shkalani qo‘ying → diametrni yozing → virtual chiroqni sozlang, yoqing va o‘chiring → o‘lchovlarni solishtiring. Bu soddalashtirilgan o‘quv modeli.
+
+## Qo‘shimcha imkoniyatlar
+
 - Profil → Kuzatuv daftari → yakunlangan tajriba nomini tanlang. Har bir tajribaning oxirgi natijasi shu brauzerda qoladi.
 - Natriy va suv → Imtihon → tajriba uchun 5 daqiqa → 5 savol → natija → PDF hisobot. Amaliyot 40%, test 60%.
 - 3D sahnani sichqoncha yoki barmoq bilan buring. Kamera tugmasi PNG rasmni saqlaydi.
-- Katalog → titrlash, Om qonuni, gaz bosimi, yurak yoki qurbaqa anatomiyasi. Biologiya bo‘limida interaktiv 2D o‘quv tasvirlari qo‘llangan.
+- Nafas olish modeli 3D sahnada, yurak, qurbaqa va ko‘z interaktiv 2D o‘quv tasvirlarida berilgan.
 - O‘qituvchi → demo kabinet → vazifa yarating → jadvaldagi kodni bosing. Sinov havolasi http://127.0.0.1:8000/#/join/DEMO01
 
 Profil, o‘qituvchi vazifalari va natijalar shu brauzerning localStorage xotirasida turadi. O‘qituvchi rejimi lokal namoyish uchun. Qurilmalararo sinxronlash va server avtorizatsiyasi yo‘q.
@@ -52,8 +75,8 @@ Bosh sahifa tasvirlari, xona foni, yurak va qurbaqaning o‘quv tasvirlari Image
 
 ## Tekshirish
 
-Loyiha papkasida Node.js 22.12 yoki undan yangi versiya bilan oltita tajriba uchun sinovlarni ishga tushirish mumkin.
+Loyiha papkasida Node.js 22.12 yoki undan yangi versiya bilan 12 ta tajriba uchun sinovlarni ishga tushirish mumkin.
 
 ```bash
-node --test tests/protocols.test.mjs
+node --test tests/*.mjs
 ```

@@ -158,6 +158,16 @@ export class Renderer {
       this.state.took,
       this.state.volume,
       this.state.running,
+      this.state.free &&
+        JSON.stringify([
+          this.state.cables,
+          this.state.setup,
+          this.state.params,
+          this.state.inhaling,
+          this.state.prepared,
+          this.state.measured,
+          this.state.unmixed,
+        ]),
     ].join('/');
     if (view !== this.lastView) {
       this.reflect(this.gl, cam, this.titration ? 2.41 : 1.2);

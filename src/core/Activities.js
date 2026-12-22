@@ -1,5 +1,6 @@
 import { tr, measurements, titrationPH } from './Experiments.js';
-import { layers } from '../graphics/Anatomy.js';
+import { isWorkshop, workSteps, workAllowed, performWork, findings } from './Workshop.js';
+import { layers, anatomyParts } from '../graphics/Anatomy.js';
 
 const action = (key, label, prompt, target, duration = 0, keys = []) => ({
   key,
@@ -41,6 +42,7 @@ export function protocol(s) {
     1.8,
   );
 
+  if (isWorkshop(s.id)) return workSteps(s, { action, protect, record, choose, change });
   switch (s.id) {
     case 'sodium-water':
       return [
@@ -97,6 +99,12 @@ export function protocol(s) {
           ),
           [0, 1.65, 0.15],
           0.68,
+        ),
+        record(
+          tr(
+            'Reaksiya tugagach harorat, pH va ajralgan gaz hajmini daftarga yozing.',
+            'После реакции запишите температуру, pH и объём выделившегося газа.',
+          ),
         ),
       ];
     case 'titration':
@@ -418,6 +426,8 @@ export function protocol(s) {
 export function allowed(s, a) {
   if (!a || s.motion || s.broke || s.expired || s.phase === 'react') return false;
   if (a.key === 'protect') return Object.values(s.safety).every(Boolean);
+  if (isWorkshop(s.id)) return workAllowed(s, a.key);
+  if (s.id === 'sodium-water' && a.key === 'record') return s.phase === 'done';
   if (a.key === 'record' && a.keys.length) {
     const k = a.keys[0],
       v = s.params[k];
@@ -432,13 +442,26 @@ export function allowed(s, a) {
   return true;
 }
 export function note(s) {
+  if (s.id === 'frog-anatomy') {
+    if (s.part != null)
+      s.log.push({ values: layers()[s.layer] + ' · ' + anatomyParts(s)[s.part].join(' · ') });
+    return;
+  }
   const values = measurements(s)
     .slice(0, s.id === 'titration' ? 2 : 3)
-    .map(([, v, u]) => Number(v.toFixed(2)) + ' ' + u);
+    .map(([, v, u]) => Number(v.toFixed(2)) + (u ? ' ' + u : ''));
+  if (s.id === 'spring') values.unshift(s.params.stiffness + ' N/m');
+  if (s.id === 'filtration') values.unshift(s.params.pore + ' µm');
+  if (s.id === 'pendulum') values.push(s.params.gravity + ' m/s²');
   if (s.id === 'gas-pressure') values.unshift(s.params.litres + ' L');
   if (s.id === 'titration' || s.id === 'sodium-water') values[1] = 'pH ' + values[1];
   if (s.id === 'ohms-law') values.unshift(s.params.ohms + ' Ω');
-  s.log.push({ volts: s.params.volts, values: values.join(' · ') });
+  s.log.push({
+    length: s.params.length,
+    weight: s.params.weight,
+    volts: s.params.volts,
+    values: values.join(' · '),
+  });
 }
 export function commit(s, key, answer) {
   const current = protocol(s)[s.step];
@@ -448,6 +471,26 @@ export function commit(s, key, answer) {
     if (answer !== current.part) return;
     s.part = answer;
     s.seen.push(answer);
+  }
+  perform(s, key);
+  if (key === 'measure' && s.volume + 1e-8 < s.equivalent) {
+    s.step = protocol(s).findIndex((task) => task.key === 'dose');
+    const rest = s.equivalent - s.volume;
+    if (rest < s.params.dose) s.params.dose = Math.max(0.1, Math.floor(rest * 10 + 1e-7) / 10);
+    return;
+  }
+  s.step++;
+}
+export function perform(s, key) {
+  if (key === 'record') return note(s);
+  if (key === 'protect') {
+    s.protected = true;
+    return;
+  }
+  if (isWorkshop(s.id)) return performWork(s, key);
+  if (Object.hasOwn(s.cables, key)) {
+    s.cables[key] = true;
+    return;
   }
   switch (key) {
     case 'fill':
@@ -485,13 +528,7 @@ export function commit(s, key, answer) {
       s.mixed = false;
       s.compute();
       note(s);
-      if (s.volume + 1e-8 < s.equivalent) {
-        s.step = protocol(s).findIndex((task) => task.key === 'dose');
-        const remaining = s.equivalent - s.volume;
-        if (remaining < s.params.dose)
-          s.params.dose = Math.max(0.1, Math.floor(remaining * 10 + 1e-7) / 10);
-        return;
-      }
+
       break;
     case 'layer':
       s.layer++;
@@ -509,13 +546,10 @@ export function commit(s, key, answer) {
       s.sealed = true;
       s.act();
       break;
-    case 'record':
-      note(s);
-      break;
   }
-  s.step++;
 }
 export function conclusion(s) {
+  if (isWorkshop(s.id)) return tr(...findings[s.id]);
   switch (s.id) {
     case 'sodium-water':
       return tr(

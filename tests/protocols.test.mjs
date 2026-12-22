@@ -41,8 +41,12 @@ test('PPE, tool order and prediction gate the reaction', () => {
   assert.equal(s.phase, 'idle');
   next(s, 'choose', 1);
   next(s, 'drop');
+  commit(s, 'record');
+  assert.equal(s.log.length, 0);
   for (let i = 0; i < 3600 && s.phase === 'react'; i++) s.update(1 / 60);
   assert.equal(s.phase, 'done');
+  next(s, 'record');
+  assert.equal(s.log.length, 1);
   assert.ok(s.h2ml() > 0 && s.pink && s.pH > 7);
 });
 
@@ -132,5 +136,5 @@ test('Frog atlas requires identification before advancing', () => {
   }
   next(s, 'choose', 0);
   assert.equal(count, 11);
-  assert.equal(labs.length, 6);
+  assert.equal(labs.length, 12);
 });

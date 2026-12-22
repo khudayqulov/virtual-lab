@@ -23,7 +23,7 @@ export function home(shell) {
  <div class="subjects">${Object.entries(subjects)
    .map(([key, sym]) => {
      const list = labs.filter((l) => l.subject === key),
-       n = list.filter((l) => book[l.id]).length;
+       n = list.filter((l) => book[l.id] && book[l.id].guided !== false).length;
      return `<a class="course ${key}" href="#/catalog?subject=${key}"><i>${icon(sym, 23)}</i>
  <strong>${t('common.' + key)}</strong><span>${n ? tr(n + ' / ' + list.length + ' yakunlandi', 'Пройдено ' + n + ' из ' + list.length) : tr(list.length + ' ta tajriba', list.length + ' опыта')}</span>
  <b>${icon('arrow-up-right', 19)}</b></a>`;
@@ -35,8 +35,8 @@ export function home(shell) {
    [
      'layout-grid',
      tr(
-       'Fanni, so‘ng tajribani tanlang. Masalan, fizikada lampochkani yoqib ko‘ring.',
-       'Выберите предмет и опыт. Например, попробуйте зажечь лампу в разделе физики.',
+       'Fanni va tajribani tanlang. Rejimni belgilang va «Tajribani boshlash»ni bosing.',
+       'Выберите предмет, опыт и режим. Нажмите «Начать опыт».',
      ),
    ],
    [
@@ -49,8 +49,8 @@ export function home(shell) {
    [
      'notebook-pen',
      tr(
-       'Natijani taxmin qiling va o‘lchovlarni solishtiring. Yakunlangan tajribalar shu brauzerda saqlanadi.',
-       'Сделайте прогноз и сравните измерения. Пройденные опыты сохраняются в этом браузере.',
+       'Erkin rejimni boshidan tanlashingiz mumkin. Oxirgi qadamdan keyin u o‘zi ochiladi. «Yangi sinov» orqali o‘lchovlarni daftarda solishtiring.',
+       'Свободный режим доступен сразу и открывается автоматически после последнего шага. Нажмите «Новый опыт», чтобы сравнить измерения в журнале.',
      ),
    ],
  ]
