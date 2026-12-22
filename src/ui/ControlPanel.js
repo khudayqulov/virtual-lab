@@ -3,6 +3,8 @@ import { layers, anatomyParts } from '../graphics/Anatomy.js';
 import { t } from '../i18n/index.js';
 import { icon, button } from './AppShell.js';
 
+import { protocol, allowed, conclusion } from '../core/Activities.js';
+import { audio } from '../core/AudioEngine.js';
 function ranges(id) {
   switch (id) {
     case 'titration':
@@ -36,159 +38,204 @@ function ranges(id) {
       ];
   }
 }
-function switches(state) {
-  const items = [
+
+function ppe(s) {
+  return `<div class="ppe">${[
     ['goggles', tr('Ko‘zoynak', 'Очки'), 'glasses'],
     ['gloves', tr('Qo‘lqop', 'Перчатки'), 'hand'],
     ['coat', tr('Xalat', 'Халат'), 'shirt'],
-  ];
-  return `<label class="indicator">${tr('Indikator', 'Индикатор')}
-    <select id="indicator">
-      ${[
-        ['none', tr('Indikatorsiz', 'Без индикатора')],
-        ['phenol', t('tools.ff')],
-        ['universal', t('tools.ui')],
-      ]
-        .map(
-          ([v, name]) =>
-            `<option value="${v}" ${v === state.params.indicator ? 'selected' : ''}>${name}</option>`,
-        )
-        .join('')}
-    </select></label>
-    <div class="safety">
-      <h3>${icon('shield-check', 18)}${tr('Xavfsizlik', 'Безопасность')}</h3>
-      <div class="ppe">${items
-        .map(
-          ([id, name, sym]) => `<label>
-        <input type="checkbox" id="safety-${id}" data-safety="${id}" ${state.safety[id] ? 'checked' : ''}>
-        ${icon(sym, 21)}${name}${icon('check', 11)}</label>`,
-        )
-        .join('')}</div>
-      <div class="row split protections">${['shield', 'lid'].map((key) => `<label class="row"><input type="checkbox" role="switch" data-option="${key}" ${state.params[key] ? 'checked' : ''}>${t('tools.' + key)}</label>`).join('')}</div>
-    </div>`;
+  ]
+    .map(
+      ([key, title, sym]) =>
+        `<label><input type="checkbox" data-safety="${key}" ${s.safety[key] ? 'checked' : ''}>${icon(sym, 22)}${title}${icon('check', 12)}</label>`,
+    )
+    .join('')}</div>`;
 }
-function action(s) {
-  switch (s.id) {
-    case 'titration':
-      return ['pipette', tr('NaOH qo‘shish', 'Добавить NaOH')];
-    case 'frog-anatomy':
-      return ['arrow-right', layers()[(s.layer + 1) % 4]];
-    case 'ohms-law':
-      return [
-        'zap',
-        s.running ? tr('Zanjirni uzish', 'Разомкнуть цепь') : tr('Zanjirni ulash', 'Замкнуть цепь'),
-      ];
-    case 'gas-pressure':
-    case 'human-heart':
-      return s.running ? ['pause', tr('Pauza', 'Пауза')] : ['play', tr('Boshlash', 'Запустить')];
-    default:
-      if (s.report) return ['file-text', t('quiz.pdf'), 'quiz'];
-      if (s.phase === 'done') return ['clipboard-check', t('lab.quiz'), 'quiz'];
-      if (s.phase === 'broke' || s.expired) return ['rotate-ccw', t('common.reset'), 'reset'];
-      if (s.phase === 'react') return ['activity', tr('Reaksiya ketmoqda', 'Идёт реакция'), 'react'];
-      if (s.took) return ['droplets', t('tools.drop'), 'drop'];
-      if (s.prepped) return ['move-3d', t('tools.take'), 'take'];
-      return ['scissors', tr('Natriyni kesish', 'Разрезать натрий'), 'cut'];
-  }
-}
-
+const markers = ['A', 'B', 'C', 'D'];
 export function controls(lab) {
   const s = lab.state,
-    id = lab.info.id;
-  const [sym, text, step] = action(s);
-  const locked = s.phase !== 'idle' || s.expired;
-  const bio = lab.info.subject === 'bio';
-  const p = lab.panel;
-  p.innerHTML = `<div class="row split panel-head"><h2>${icon('sliders-horizontal', 20)}${tr('Boshqaruv', 'Управление')}</h2>
-    ${isChem(id) ? button('btn-random', 'dice-5', t('common.rnd')) : ''}</div>
-    <div class="inputs">${ranges(id)
-      .map(([key, title, min, max, inc, unit]) => {
-        const value = s.params[key];
-        const disabled = locked || (s.volume && id === 'titration' && key !== 'dose');
-        return `<label class="range"><span class="row split">${title}<output>${value} ${unit}</output></span>
-      <input type="range" min="${min}" max="${max}" step="${inc}" id="param-${key}" data-key="${key}" data-unit="${unit}" value="${value}" style="--fill:${(100 * (value - min)) / (max - min)}%" ${disabled ? 'disabled' : ''}></label>`;
-      })
-      .join('')}</div>
-    ${isChem(id) ? switches(s) : ''}
-    ${id === 'ohms-law' ? `<button id="short">${tr('Qisqa tutashuv', 'Короткое замыкание')}</button>` : ''}
-    ${
-      id === 'frog-anatomy'
-        ? `<select id="layer" aria-label="${tr('Qatlam', 'Слой')}">${layers()
-            .map((name, i) => `<option value="${i}" ${i === s.layer ? 'selected' : ''}>${name}</option>`)
-            .join('')}</select>`
-        : ''
-    }
-    ${
-      bio
-        ? `<div class="parts">${anatomyParts(s)
-            .map(
-              ([name], i) =>
-                `<button data-part="${i}" class="${i === s.part ? 'selected' : ''}">${name}</button>`,
+    p = lab.panel,
+    id = s.id,
+    na = isChem(id),
+    all = protocol(s);
+  const a = all[s.step],
+    key = a?.key;
+  const end = s.complete,
+    blocked = s.expired || s.broke,
+    waiting = !!s.motion || s.phase === 'react';
+  const ready = lab.ready && !waiting && !blocked;
+  const part = lab.bio && s.part != null ? anatomyParts(s)[s.part] : null;
+  const title = blocked
+    ? t('common.reset')
+    : end
+      ? tr('Tajriba yakunlandi', 'Опыт завершён')
+      : tr('Qadam', 'Шаг') + ' ' + Math.min(s.step + 1, all.length) + ' / ' + all.length;
+  const prompt = s.expired
+    ? t('common.timeUp')
+    : s.broke
+      ? tr('Idish shikastlandi. Tajribani qayta boshlang.', 'Стакан повреждён. Начните опыт заново.')
+      : end
+        ? conclusion(s)
+        : s.phase === 'react'
+          ? tr(
+              'Pufakchalar chiqishini va pH o‘zgarishini kuzating.',
+              'Наблюдайте за пузырьками и изменением pH.',
             )
-            .join('')}</div><p>${anatomyParts(s)[s.part][1]}</p>`
-        : ''
-    }
-    <div class="actions">
-    ${button('btn-reset', 'rotate-ccw', t('common.reset'))}
-    <button class="primary" id="btn-${step || 'run'}" data-action ${step === 'react' || s.volume === 50 ? 'disabled' : ''}>${icon(sym)}${text}</button>
-    </div>`;
+          : a?.prompt;
+  const fields = ranges(id).filter(([k]) => (end ? !na && id !== 'titration' : a?.keys?.includes(k)));
+  const canToggle = end && ['ohms-law', 'human-heart', 'gas-pressure'].includes(id);
+  const label = na ? (s.report ? t('quiz.pdf') : t('lab.quiz')) : tr('Boshqa tajriba', 'Другой опыт');
+  const buttonText = blocked
+    ? t('common.reset')
+    : end
+      ? label
+      : !lab.ready
+        ? tr('Yuklanmoqda…', 'Загрузка…')
+        : s.phase === 'react'
+          ? tr('Reaksiya ketmoqda', 'Идёт реакция')
+          : key === 'indicator' && s.params.indicator === 'none'
+            ? tr('Indikatorsiz davom etish', 'Без индикатора')
+            : a?.label;
+  const action = blocked ? 'reset' : end ? (na ? 'quiz' : 'catalog') : key;
+  p.dataset.step = action || 'observe';
+  p.innerHTML = `<div class="row split panel-head"><h2>${icon(end ? 'circle-check' : 'clipboard-list', 20)}${title}</h2>
+ ${na && key === 'protect' ? button('btn-random', 'dice-5', t('common.rnd')) : ''}${button('btn-reset', 'rotate-ccw', t('common.reset'))}</div>
+ <div class="progress-track" aria-hidden="true">${all.map((_, i) => `<i class="${i < s.step ? 'past' : i === s.step ? 'now' : ''}"></i>`).join('')}</div>
+ <div class="instruction" aria-live="polite">${prompt}</div>
+ ${['take', 'cut', 'lift', 'indicator', 'red', 'black'].includes(key) && !waiting && !blocked && lab.view && s.params.indicator !== 'none' ? `<div class="row drag-help">${icon('move-3d', 17)}${tr('Belgini sudrang yoki bosing', 'Перетащите метку или нажмите')}</div>` : ''}
+ ${part ? `<p class="finding"><strong>${part[0]}</strong> · ${part[1]}</p>` : ''}
+ ${!blocked && key === 'protect' ? ppe(s) : ''}
+ ${
+   fields.length && !blocked
+     ? `<div class="inputs">${fields
+         .map(([k, title, min, max, inc, unit]) => {
+           const v = s.params[k];
+           return `<label class="range"><span class="row split">${title}<output>${v} ${unit}</output></span>
+ <input type="range" min="${min}" max="${max}" step="${inc}" id="param-${k}" data-key="${k}" data-unit="${unit}" value="${v}" style="--fill:${(100 * (v - min)) / (max - min)}%" ${!ready ? 'disabled' : ''}></label>`;
+         })
+         .join('')}</div>`
+     : ''
+ }
+ ${
+   key === 'indicator' && na && !blocked
+     ? `<label class="indicator">${tr('Indikator', 'Индикатор')}<select id="indicator" ${waiting ? 'disabled' : ''}>
+ ${[
+   ['phenol', t('tools.ff')],
+   ['universal', t('tools.ui')],
+   ['none', tr('Indikatorsiz', 'Без индикатора')],
+ ]
+   .map(
+     ([v, name]) =>
+       `<option value="${v}" ${s.params.indicator === v ? 'selected' : ''}>${name}</option>`,
+   )
+   .join('')}</select></label>`
+     : ''
+ }
+ ${na && (key === 'protect' || s.phase === 'react') && !blocked ? `<div class="row protections">${[key === 'protect' ? 'shield' : 'lid'].map((k) => `<label class="row"><input type="checkbox" role="switch" data-option="${k}" ${s.params[k] ? 'checked' : ''}>${t('tools.' + k)}</label>`).join('')}</div>` : ''}
+ ${id === 'titration' && s.indicated ? `<p class="finding">${tr('Fenolftalein', 'Фенолфталеин')} · ${s.pink ? tr('pushti', 'розовый') : tr('rangsiz', 'бесцветный')}<br>NaOH · ${(s.volume + (s.pending || 0)).toFixed(1)} mL</p>` : ''}
+ ${
+   id === 'frog-anatomy'
+     ? end
+       ? `<select id="layer" aria-label="${tr('Qatlam', 'Слой')}">${layers()
+           .map((l, i) => `<option value="${i}" ${i === s.layer ? 'selected' : ''}>${l}</option>`)
+           .join('')}</select>`
+       : `<h3>${s.layer + 1} / 4 · ${layers()[s.layer]}</h3>`
+     : ''
+ }
+ ${!blocked && key === 'choose' ? `<div class="answers">${a.answers.map((v, i) => `<button data-answer="${i}">${v}</button>`).join('')}</div>` : ''}
+ ${
+   lab.bio && (key === 'find' || end)
+     ? `<div class="markers ${end ? 'review' : ''}">${anatomyParts(s)
+         .map(
+           ([v], i) =>
+             `<button data-part="${i}" class="${s.seen.includes(i) ? 'selected' : ''}">${end ? v : markers[i]}</button>`,
+         )
+         .join('')}</div>`
+     : ''
+ }
+ <p class="hint" role="status" hidden></p>${end ? `<a href="#/profile" class="row accent open-book">${icon('notebook-pen', 16)}${tr('Daftarni ochish', 'Открыть журнал')}${icon('arrow-up-right', 16)}</a>` : ''}
+ ${s.log.length ? `<div class="journal"><h3>${icon('notebook-pen', 17)}${tr('Kuzatuv daftari', 'Журнал')} · ${s.log.length}</h3><ol>${s.log.map((row) => `<li>${row.values}</li>`).join('')}</ol></div>` : ''}
+ ${canToggle ? `<button id="toggle">${icon(s.running ? 'pause' : 'play')}${s.running ? tr('To‘xtatish', 'Остановить') : tr('Ishga tushirish', 'Запустить')}</button>` : ''}
+ ${end && id === 'ohms-law' && s.running ? `<button id="short">${tr('Qisqa tutashuvni sinash', 'Проверить защиту')}</button>` : ''}
+ ${end && id === 'titration' && s.volume < 50 ? `<button id="extra">${tr('Yana bir porsiya', 'Ещё порция')}</button>` : ''}
+ ${buttonText ? `<div class="actions"><button class="primary" id="btn-${action}" data-action ${blocked || end || (ready && allowed(s, a)) ? '' : 'disabled'}>${icon(blocked ? 'rotate-ccw' : key === 'record' ? 'notebook-pen' : waiting ? 'timer' : 'arrow-right', 18)}${buttonText}</button></div>` : ''}`;
+  const ol = p.querySelector('ol');
+  if (ol) ol.scrollTop = ol.scrollHeight;
+  const update = () => {
+    const btn = p.querySelector('[data-action]');
+    if (btn && !end && !blocked) btn.disabled = !ready || !allowed(s, a);
+  };
   p.oninput = (e) => {
     const el = e.target,
-      key = el.dataset.key;
-    if (!key) return;
-    const value = Number(el.value);
-    s.params[key] = value;
-    if (isChem(id)) s.setParams({ [key]: value });
-    else s.compute();
-    el.previousElementSibling.querySelector('output').textContent = value + ' ' + el.dataset.unit;
-    el.style.setProperty('--fill', (100 * (value - el.min)) / (el.max - el.min) + '%');
+      k = el.dataset.key;
+    if (!k || !ready) return;
+    const v = Number(el.value);
+    if (na) s.setParams({ [k]: v });
+    else {
+      s.params[k] = v;
+      s.compute();
+    }
+    el.previousElementSibling.querySelector('output').textContent = v + ' ' + el.dataset.unit;
+    el.style.setProperty('--fill', (100 * (v - el.min)) / (el.max - el.min) + '%');
+    update();
     lab.refresh();
   };
   p.onchange = (e) => {
     const el = e.target;
-    if (el.dataset.safety) s.setSafety({ [el.dataset.safety]: el.checked });
+    if (el.dataset.safety) {
+      s.safety[el.dataset.safety] = el.checked;
+      audio.play('click');
+      update();
+    }
     if (el.dataset.option) s.params[el.dataset.option] = el.checked;
     if (el.id === 'indicator') {
       s.params.indicator = el.value;
-      s.pink = false;
-      s.drops = 0;
-      if (el.value !== 'none') s.addIndicator(el.value);
+      controls(lab);
     }
     if (el.id === 'layer') {
       s.layer = +el.value;
-      s.part = 0;
+      s.part = null;
+      s.seen = [];
       controls(lab);
     }
     lab.refresh();
   };
-  p.querySelector('#btn-reset').onclick = () => lab.reset();
-  p.querySelector('[data-action]').onclick = () => lab.act(step);
-  p.querySelectorAll('[data-part]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        s.part = +b.dataset.part;
-        controls(lab);
-        lab.refresh();
-      }),
-  );
-  if (isChem(id)) {
-    p.querySelector('#btn-random').disabled = locked;
-    p.querySelector('#btn-random').onclick = () => {
+  p.onclick = (e) => {
+    const el = e.target.closest('button');
+    if (!el || el.disabled) return;
+    if (el.id === 'btn-reset') return lab.reset();
+    if (el.id === 'btn-random') {
       s.randomize();
-      controls(lab);
-      lab.refresh();
-    };
-    p.querySelectorAll('[data-safety]').forEach((el) => (el.disabled = locked));
-    p.querySelector('[data-option="shield"]').disabled = locked;
-    p.querySelector('[data-option="lid"]').disabled = s.expired || s.broke || s.phase === 'done';
-  }
-  if (id === 'ohms-law')
-    p.querySelector('#short').onclick = () => {
+      s.params.indicator = 'phenol';
+    } else if (el.dataset.answer !== undefined) return lab.respond(+el.dataset.answer);
+    else if (el.dataset.part !== undefined) return lab.respond(+el.dataset.part);
+    else if (el.hasAttribute('data-action')) return lab.act(action);
+    else if (el.id === 'toggle') s.act();
+    else if (el.id === 'short') {
       s.running = false;
       s.short = true;
       s.compute();
+      audio.play('arc');
       lab.shell.showToast(tr('Himoya zanjirni uzdi', 'Защита разомкнула цепь'));
-      lab.refresh();
-      controls(lab);
-    };
+    } else if (el.id === 'extra') {
+      s.complete = false;
+      s.step = all.findIndex((a) => a.key === 'dose');
+      s.params.dose = 0.1;
+    }
+    controls(lab);
+    lab.refresh();
+  };
+  lab.target =
+    ready && a?.target && allowed(s, a) && !(key === 'indicator' && s.params.indicator === 'none')
+      ? a.target
+      : null;
+  lab.bindPiston();
+  const hot = lab.$('.hotspot');
+  hot.hidden = true;
+  if (lab.target) {
+    hot.title = buttonText;
+    hot.setAttribute('aria-label', buttonText);
+    lab.bindTool(action);
+    lab.positionTarget();
+  }
 }

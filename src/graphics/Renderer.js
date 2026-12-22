@@ -130,13 +130,17 @@ export class Renderer {
     this.bloom?.resize(this.canvas.width, this.canvas.height);
     this.draw();
   }
+  project(target) {
+    const p = new T.Vector3(...target).project(this.camera);
+    return [(1 + p.x) * 50, (1 - p.y) * 50];
+  }
   draw() {
     if (!this.state || this.disposed) return;
     const point = this.update(this.state);
     const cam = this.camera;
     cam.position.set(9 * Math.sin(this.yaw), 3.72 + this.pitch, 9 * Math.cos(this.yaw));
-    cam.lookAt(0, this.titration ? 1.6 : 1.2, 0);
-    cam.zoom = this.zoom * (this.titration ? 0.84 : 1) * Math.min(1, cam.aspect / 1.52);
+    cam.lookAt(0, this.titration ? 2.41 : 1.2, 0);
+    cam.zoom = this.zoom * (this.titration ? 0.68 : 1) * Math.min(1, cam.aspect / 1.52);
     cam.updateProjectionMatrix();
     const view = [
       cam.aspect,
@@ -144,6 +148,9 @@ export class Renderer {
       this.yaw,
       this.pitch,
       this.state.pink,
+      this.state.filled,
+      this.state.step,
+      this.state.params.litres,
       this.state.phase,
       this.state.params.water,
       this.state.params.indicator,
@@ -153,13 +160,14 @@ export class Renderer {
       this.state.running,
     ].join('/');
     if (view !== this.lastView) {
-      this.reflect(this.gl, cam, this.titration ? 1.6 : 1.2);
+      this.reflect(this.gl, cam, this.titration ? 2.41 : 1.2);
       this.lastView = view;
     }
     if (this.emit(this.state, point)) {
       if (!this.bloom) this.bloom = new SelectiveBloom(this.gl, this.scene, this.fx, cam);
       this.bloom.render();
     } else this.gl.render(this.scene, cam);
+    this.afterDraw?.();
   }
   dispose() {
     this.disposed = true;

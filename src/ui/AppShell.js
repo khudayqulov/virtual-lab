@@ -29,7 +29,7 @@ export class AppShell {
   }
   renderNav(route) {
     const menu = [
-      ['lab', 'flask-conical', tr('Laboratoriya', 'Лаборатория')],
+      ['home', 'house', t('nav.home')],
       ['catalog', 'layout-grid', t('nav.catalog')],
       ['rating', 'trophy', t('nav.rating')],
       ['teacher', 'graduation-cap', t('nav.teacher')],

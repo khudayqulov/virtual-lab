@@ -78,15 +78,24 @@ export class Anatomy {
   }
   async init(id, state) {
     this.state = state;
-    if (id === 'frog-anatomy') {
-      this.atlas = new Image();
-      this.atlas.src = './assets/atlas.png';
-      await this.atlas.decode();
-    }
-    this.draw();
+    this.atlas = new Image();
+    this.atlas.src = id === 'frog-anatomy' ? './assets/atlas.png' : './assets/heart.webp';
+    await this.atlas.decode();
+    this.resize = () => {
+      const width = this.canvas.clientWidth < 500 ? 960 : 1300;
+      if (this.canvas.width !== width) this.canvas.width = width;
+      this.draw();
+    };
+    if (this.disposed) return;
+    this.observer = new ResizeObserver(this.resize);
+    this.observer.observe(this.canvas);
+    this.resize();
     this.canvas.dataset.ready = 'true';
     this.canvas.onclick = (e) => {
-      const scale = Math.min(this.canvas.clientWidth / 650, this.canvas.clientHeight / 370);
+      const scale = Math.min(
+        (2 * this.canvas.clientWidth) / this.canvas.width,
+        this.canvas.clientHeight / 370,
+      );
       const x = (e.offsetX - this.canvas.clientWidth / 2) / scale;
       const y = (e.offsetY - this.canvas.clientHeight / 2) / scale;
       const distances = this.positions.map(([a, b]) => Math.hypot(a - x, b - y));
@@ -102,7 +111,7 @@ export class Anatomy {
     c.fillStyle = '#101a2a';
     c.fillRect(0, 0, 1300, 740);
     c.scale(2, 2);
-    c.translate(325, 183);
+    c.translate(this.canvas.width / 4, 185);
     c.lineCap = 'round';
     c.lineJoin = 'round';
     function stroke(d, color, w) {
@@ -110,87 +119,85 @@ export class Anatomy {
       c.lineWidth = w;
       c.stroke(new Path2D(d));
     }
-    function organ(d, color, idx) {
-      const grad = c.createLinearGradient(-80, -88, 70, 136);
-      grad.addColorStop(0, color);
-      grad.addColorStop(1, color + '80');
-      c.fillStyle = grad;
-      c.fill(new Path2D(d));
-      stroke(d, idx === s.part ? '#b9ffef' : color, idx === s.part ? 2.5 : 1);
-    }
-    function oval(x, y, w, h, color, idx, angle = 0) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(angle);
-      organ(
-        'M-' +
-          w +
-          ' 0a' +
-          w +
-          ' ' +
-          h +
-          ' 0 1 0 ' +
-          2 * w +
-          ' 0a' +
-          w +
-          ' ' +
-          h +
-          ' 0 1 0 -' +
-          2 * w +
-          ' 0',
-        color,
-        idx,
-      );
-      c.restore();
-    }
+    c.fillStyle = '#0b1421';
+    c.fillRect(-325, -185, 650, 370);
     let positions;
     if (s.id === 'human-heart') {
-      const contraction = s.beat > 0.2 && s.beat < 0.52;
-      c.scale(1, contraction ? 0.93 : 1);
-      stroke('M15 38Q-5 -144 45 -104Q72 -95 73 -45', '#d96156', 27);
-      for (let i = 0; i < 3; i++) stroke('M' + (i * 15 + 15) + ' -102l-3 -24', '#e57262', 8);
-      stroke('M-72 -112L-65 24', '#348aca', 23);
-      stroke('M-34 49Q-38 -95 81 -78M-12 -51L-96 -70', '#359bd2', 21);
-      stroke('M52 -44L98 -60M54 -20L99 -31', '#ef655f', 15);
-      organ('M-81 -63Q-30 -79 -24 -6L-80 9Q-115 -18 -81 -63Z', '#498bd0', 0);
-      organ('M-82 19L-24 4Q7 19 27 109Q-78 100 -82 19Z', '#397abe', 1);
-      organ('M13 -45Q60 -92 85 -18L71 5L15 -7Z', '#ff7877', 2);
-      organ('M14 4L79 15Q99 102 48 118Q22 49 14 4Z', '#e14556', 3);
-      for (const x of [-52, 44]) {
-        stroke(
-          'M' +
-            (x - 23) +
-            ' 6l18 ' +
-            (contraction ? 0 : 22) +
-            'M' +
-            (x + 23) +
-            ' 6l-18 ' +
-            (contraction ? 0 : 22),
-          '#fff2dc',
-          4,
-        );
-        if (s.running)
-          oval(x, contraction ? 58 - s.beat * 130 : -34 + ((s.beat + 0.48) % 1) * 101, 4, 4, '#ecf5ff');
-      }
+      c.drawImage(this.atlas, -166, -168, 332, 332);
       positions = [
-        [-62, -32],
-        [-37, 55],
-        [49, -29],
-        [51, 54],
+        [-54, -32],
+        [-43, 56],
+        [40, -39],
+        [36, 55],
       ];
-      c.fillStyle = '#bfdedc';
-      c.font = '12px Inter';
-      c.textAlign = 'center';
-      c.fillText(contraction ? tr('Sistola', 'Систола') : tr('Diastola', 'Диастола'), 0, 148);
+      const eject = s.beat > 0.21 && s.beat < 0.53;
+      if (s.running) {
+        const u = eject ? (s.beat - 0.21) / 0.32 : ((s.beat + 0.47) % 1) / 0.68;
+        // Trace blood from the atria to the ventricles in diastole,
+        // then along the outflow tracts during systole.
+        const flows = eject
+          ? [
+              [
+                [-39, 72],
+                [-28, 33],
+                [-18, -12],
+                [4, -71],
+                [20, -97],
+                [96, -120],
+              ],
+              [
+                [28, 74],
+                [17, 18],
+                [1, -43],
+                [-35, -86],
+                [-12, -125],
+                [32, -130],
+              ],
+            ]
+          : [
+              [
+                [-69, -119],
+                [-69, -62],
+                [-57, -29],
+                [-58, 3],
+                [-43, 46],
+                [-34, 76],
+              ],
+              [
+                [98, -55],
+                [57, -43],
+                [42, -29],
+                [39, 0],
+                [29, 55],
+                [24, 75],
+              ],
+            ];
+        flows.forEach((points, side) => {
+          const color = side ? '#ff9c89' : '#70ceff';
+          for (let i = 0; i < 8; i++) {
+            const distance = (u - i * 0.035) * (points.length - 1);
+            if (distance <= 0 || distance >= points.length - 1) continue;
+            const j = Math.floor(distance),
+              f = distance - j;
+            const [x, y] = points[j].map((v, k) => v * (1 - f) + points[j + 1][k] * f);
+            c.beginPath();
+            c.arc(x, y, 4 - i * 0.31, 0, Math.PI * 2);
+            c.fillStyle = i === 0 ? 'white' : color;
+            c.fill();
+          }
+        });
+        c.fillStyle = '#bdd7ee';
+        c.font = 'bold 15px Inter';
+        c.textAlign = 'center';
+        c.fillText(eject ? tr('Sistola', 'Систола') : tr('Diastola', 'Диастола'), 0, 178);
+      }
     } else {
-      c.fillStyle = '#0b1421';
-      c.fillRect(-325, -185, 650, 370);
-      const tile = this.atlas?.naturalWidth / 2;
-      if (tile)
+      const tile = this.atlas.naturalWidth / 2;
+      const showLayer = (i) =>
         c.drawImage(
           this.atlas,
-          (s.layer % 2) * tile,
-          Math.floor(s.layer / 2) * tile,
+          (i % 2) * tile,
+          Math.floor(i / 2) * tile,
           tile,
           tile,
           -185,
@@ -198,6 +205,19 @@ export class Anatomy {
           370,
           370,
         );
+      showLayer(s.layer);
+      if (s.motion?.key === 'layer') {
+        c.save();
+        c.beginPath();
+        const y = -183 + 370 * s.motion.t;
+        c.rect(-185, -183, 370, y + 183);
+        c.clip();
+        showLayer(s.layer + 1);
+        c.restore();
+        c.fillStyle = '#72ebd4';
+        c.fillRect(-165, y, 330, 1.6);
+      }
+
       positions = [
         [
           [12, -15],
@@ -221,23 +241,36 @@ export class Anatomy {
       ][s.layer];
     }
     this.positions = positions;
-    for (const [x, y] of positions) {
-      c.beginPath();
-      c.arc(x, y, 4, 0, 2 * Math.PI);
-      c.fillStyle = '#5df6db';
-      c.fill();
-      c.strokeStyle = '#063e41';
-      c.lineWidth = 1.5;
-      c.stroke();
+    if (!s.motion)
+      positions.forEach(([x, y], i) => {
+        const seen = s.seen.includes(i);
+        c.beginPath();
+        c.arc(x, y, 14, 0, Math.PI * 2);
+        c.fillStyle = seen ? '#68efd6' : '#081728de';
+        c.fill();
+        c.strokeStyle = '#9affed';
+        c.lineWidth = 1.6;
+        c.stroke();
+        c.fillStyle = seen ? '#08252a' : 'white';
+        c.font = 'bold 16px Inter';
+        c.textAlign = 'center';
+        c.fillText('ABCD'[i], x, y + 5.5);
+      });
+    if (s.part != null && !s.motion && this.canvas.width > 960) {
+      const [x, y] = positions[s.part];
+      const side = x >= 0 ? 1 : -1;
+      const labelY = Math.min(110, Math.max(-90, y - 24));
+      stroke('M' + (x + 15 * side) + ' ' + y + 'L' + side * 168 + ' ' + labelY, '#90f6da', 1.3);
+      c.fillStyle = '#96ffe5';
+      c.font = 'bold 15px Inter';
+      c.textAlign = side > 0 ? 'left' : 'right';
+      c.fillText(anatomyParts(s)[s.part][0], side * 174, labelY + 5, 145);
     }
-    const [x, y] = positions[s.part];
-    const side = x >= 0 ? 1 : -1;
-    stroke('M' + x + ' ' + y + 'L' + side * 183 + ' ' + (y - 22), '#90f6da', 1.1);
-    c.fillStyle = '#96ffe5';
-    c.font = 'bold 13px Inter';
-    c.textAlign = side > 0 ? 'left' : 'right';
-    c.fillText(anatomyParts(s)[s.part][0], side * 187, y - 20, 130);
     c.restore();
   }
-  dispose() {}
+  dispose() {
+    this.disposed = true;
+    this.observer?.disconnect();
+    this.canvas.onclick = null;
+  }
 }

@@ -43,10 +43,32 @@ export function circuit(objects, mat) {
     0.201,
   );
   const wires = [];
+  const leads = [];
+  const panel = mount(objects, new T.Group(), 2, 0, 0.25);
+  box(panel, mat.steel, 1.24, 0.27, 1, 0.07, 0, 0.15, 0);
+  box(panel, black, 0.65, 0.1, 0.79, 0.05, 0, 0.28, 0);
+  const rocker = box(panel, red, 0.55, 0.13, 0.66, 0.04, 0, 0.36, 0);
+  box(rocker, solid(0xffffff), 0.03, 0.012, 0.14, 0.003, 0, 0.066, -0.16);
+  ring(rocker, solid(0xffffff), 0.065, 0.012, 0, 0.066, 0.145);
+  for (const k of [-1, 1]) {
+    path(objects, black, 0.031, [
+      [k * 0.22 + 2, 0.13, -0.21],
+      [k * 0.25 + 2, 0.045, -0.73],
+      [1.43, 0.045, -0.86 + k * 0.12],
+      [0.76, 0.08, -0.41 + k * 0.16],
+    ]);
+  }
   for (const k of [-1, 1]) {
     const color = k === 1 ? red : black;
     const x = -2.48 + k * 0.44;
-    path(objects, color, 0.044, [
+    const jack = cylinder(objects, color, 0.117, 0.16, x, 0.39, 0.22);
+    jack.rotation.x = Math.PI / 2;
+    const socket = cylinder(objects, black, 0.06, 0.164, x, 0.39, 0.22);
+    socket.rotation.x = Math.PI / 2;
+    box(objects, solid(0xffffff), 0.17, 0.028, 0.013, 0.005, x, 0.625, 0.15);
+    if (k > 0) box(objects, solid(0xffffff), 0.028, 0.17, 0.013, 0.005, x, 0.625, 0.15);
+    cylinder(objects, color, 0.104, 0.17, k * 0.64, 0.16, 0.73);
+    const lead = path(objects, color, 0.044, [
       [x, 0.39, 0.16],
       [x, 0.35, 0.49],
       [x + 0.13, 0.078, 1.18],
@@ -58,6 +80,7 @@ export function circuit(objects, mat) {
       [k * 0.64, 0.371, 0.41],
       [k * 0.46, 0.48, 0.14],
     ]);
+    leads.push(lead);
     wires.push(switchWire);
   }
   const jumper = path(objects, red, 0.04, [
@@ -81,13 +104,33 @@ export function circuit(objects, mat) {
       display.material.needsUpdate = true;
     }
     jumper.visible = s.short;
-    wires[1].visible = s.running;
+    const motion = s.motion;
+    const f = motion?.t || 0;
+    const eased = f * f * (3 - 2 * f);
+    leads.forEach((lead, i) => {
+      const start = i === 1 ? 0 : 2;
+      const length =
+        s.step >= start + 2
+          ? 1
+          : s.step === start + 1
+            ? 0.42 + 0.58 * eased
+            : s.step === start
+              ? 0.42 * eased
+              : 0;
+      lead.geometry.setDrawRange(0, Math.round(48 * length) * 60);
+      wires[i].visible = length >= 1;
+    });
+    const on = motion?.key === 'power' ? (s.running ? 1 - eased : eased) : Number(s.running);
+    rocker.rotation.x = (on - 0.5) * 0.51;
     light.intensity = Math.min(6, s.power * 0.42);
   };
 }
 
 export function gas(objects, mat) {
   cylinder(objects, mat.steel, 1.53, 0.17, 0, 0.09, 0);
+  const inlet = cylinder(objects, mat.steel, 0.092, 0.28, 0, 0.32, 1.45);
+  inlet.rotation.x = Math.PI / 2;
+  const knob = box(objects, solid(0x00a094), 0.36, 0.08, 0.12, 0.03, 0, 0.32, 1.63);
   const chamber = mesh(
     objects,
     new T.CylinderGeometry(1.36, 1.36, 2.92, 80, 1, true),
@@ -97,6 +140,20 @@ export function gas(objects, mat) {
     0,
   );
   ring(chamber, mat.steel, 1.37, 0.051, 0, 1.46, 0);
+  for (let n = 5; n <= 20; n++) {
+    const m = box(
+      objects,
+      mat.steel,
+      n % 5 === 0 ? 0.26 : 0.12,
+      0.014,
+      0.018,
+      0.006,
+      1.07,
+      0.25 + n * 0.13,
+      0.86,
+    );
+    m.rotation.y = 0.91;
+  }
   const piston = mount(objects, new T.Group());
   cylinder(piston, mat.steel, 1.34, 0.15);
   cylinder(piston, mat.steel, 0.15, 1.33, 0, 0.69, 0);
@@ -116,9 +173,18 @@ export function gas(objects, mat) {
   objects.add(dots);
   let last = 0;
   return (state) => {
-    const height = state.params.litres * 0.13;
+    const f = state.motion?.t || 0;
+    const seal = state.sealed ? 1 : state.motion?.key === 'seal' ? f * f * (3 - 2 * f) : 0;
+    const height = 2.72 + (state.params.litres * 0.13 - 2.72) * seal;
+    dots.count = Math.round(
+      particles.length * (state.charged ? 1 : state.motion?.key === 'charge' ? f : 0),
+    );
+    knob.rotation.z = Math.sin(f * Math.PI) * 1.57;
+    dots.material.color
+      .set(0x12aec4)
+      .lerp(new T.Color(0xf07636), Math.max(0, (state.params.kelvin - 300) / 500));
     piston.position.y = 0.25 + height;
-    const distance = (state.travel || 0) - last;
+    const distance = Math.max(0, (state.travel || 0) - last);
     last = state.travel || 0;
     particles.forEach((p, i) => {
       p.x += p.v.x * distance;

@@ -1,3 +1,4 @@
+import { titrationPH } from '../core/Experiments.js';
 import * as T from '../../lib/three.js';
 
 export function mount(parent, object, x = 0, y = 0, z = 0) {
@@ -66,13 +67,21 @@ function graduations(parent, r, h, volume, rotation, ink = '#ffffff') {
     c.textAlign = 'right';
     const steps = volume === 500 ? 25 : 20;
     for (let i = 1; i <= steps; i++) {
-      const y = 1005 - (i * 890) / steps;
+      const y = volume === 50 ? 42 + (i * 941) / steps : 1005 - (i * 890) / steps;
       const major = i % 5 === 0;
       c.fillRect(238, y, major ? 176 : 86, major ? 6 : 4);
       if (major) c.fillText(String((volume * i) / steps), 210, y);
     }
   });
-  return wrap(parent, r + 0.006, h * 0.5 + 0.09, h, (h * 0.5) / r, texture, rotation);
+  return wrap(
+    parent,
+    r + 0.006,
+    h * 0.5 + 0.09,
+    h,
+    volume === 50 ? 2.94 : (h * 0.5) / r,
+    texture,
+    rotation,
+  );
 }
 
 function bottle(root, mat) {
@@ -235,13 +244,13 @@ function instruments(root, mat) {
   box(scalpel, mat.steel, 1.78, 0.08, 0.2, 0.04, 0.32, 0, 0);
   box(scalpel, mat.steel, 0.9, 0.035, 0.135, 0.017, -0.85, 0, 0);
   for (let i = 0; i < 10; i++) box(scalpel, mat.steel, 0.023, 0.09, 0.2, 0.012, -0.35 + i * 0.052, 0, 0);
-  return { tweezers, na };
+  return { tweezers, na, scalpel };
 }
 
 export function chemistry(objects, mat, titration) {
   if (!titration) bottle(objects, mat);
   flask(objects, mat);
-  const { tweezers, na } = titration
+  const { tweezers, na, scalpel } = titration
     ? { tweezers: new T.Group(), na: mat.steel }
     : instruments(objects, mat);
   const beaker = mount(objects, new T.Group());
@@ -400,6 +409,7 @@ export function chemistry(objects, mat, titration) {
   );
   objects.add(fizz);
   const bubble = new T.Object3D();
+  let column, valve;
   if (titration) {
     const stand = mount(objects, new T.Group(), -2.06, 0, -0.52);
     box(stand, mat.steel, 1.45, 0.12, 1.5, 0.06, 0, 0.06, 0);
@@ -407,35 +417,154 @@ export function chemistry(objects, mat, titration) {
     box(stand, mat.steel, 2, 0.1, 0.11, 0.04, 0.98, 2.94, 0);
     cylinder(objects, g, 0.114, 2.88, -0.16, 3.88, -0.42);
     cylinder(objects, g, 0.037, 0.39, -0.16, 2.27, -0.42);
-    box(objects, solid(0x157ea6), 0.48, 0.08, 0.15, 0.02, -0.16, 2.46, -0.42);
+    column = cylinder(objects, solid(0x85d3e5), 0.087, 1, -0.16, 2.47, -0.42);
+    valve = box(objects, solid(0x157ea6), 0.48, 0.08, 0.15, 0.02, -0.16, 2.46, -0.42);
     graduations(objects, 0.116, 2.9, 50, 0).position.set(-0.16, 3.88, -0.42);
   }
+  const pipette = mount(objects, new T.Group());
+  const rubber = solid(0x116b79);
+  cylinder(pipette, g, 0.054, 0.94, 0, 0.64, 0);
+  cylinder(pipette, mat.steel, 0.027, 0.19, 0, 0.095, 0);
+  cylinder(pipette, rubber, 0.097, 0.33, 0, 1.22, 0);
+  mesh(pipette, new T.SphereGeometry(0.096, 16, 10), rubber, 0, 1.38, 0);
+  const stream = cylinder(objects, solid(0x9bdaed), 0.05, 1);
+  const spout = mount(objects, new T.Group());
+  cylinder(spout, g, 0.19, 1.6, 0, 0.99, 0);
+  cylinder(spout, mat.steel, 0.065, 0.2, 0, 0.1, 0);
+  for (let i = 0; i < 9; i++) ring(spout, rubber, 0.19, 0.006, 0, 0.25 + 0.11 * i, 0);
+  const drop = mesh(objects, new T.SphereGeometry(0.061, 16, 10), solid(0x48c8e8));
+  const wave = ring(objects, solid(0xe2fbff), 1, 0.014);
+  const probe = mount(objects, new T.Group());
+  cylinder(probe, mat.steel, 0.045, 1.74, 0, 0.87, 0);
+  cylinder(probe, rubber, 0.099, 0.48, 0, 1.95, 0);
+  const meter = box(probe, rubber, 0.54, 0.63, 0.19, 0.055, 0, 2.18, 0);
+  const screen = mesh(meter, new T.PlaneGeometry(0.44, 0.21), new T.MeshBasicMaterial(), 0, 0.07, 0.1);
+  const stir = cylinder(objects, g, 0.04, 2.6);
+  const mix = (a, b, u) => a + (b - a) * u;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+  const windowAt = (f, inAt, outAt) => ease(f / inAt) * ease((1 - f) / (1 - outAt));
   const heat = mount(objects, new T.PointLight(0xff912e, 0, 4));
   return (s) => {
-    const h = titration ? (25 + s.volume) * 0.0204 : s.params.water * 0.00404;
-    liquid.scale.y = h;
+    const k = s.motion?.key,
+      f = s.motion?.t || 0;
+    const pouring = k === 'fill';
+    const adding = k === 'dose';
+    const indicator = k === 'indicator';
+    const fill = s.filled ? 1 : pouring ? clamp((f - 0.21) / 0.6) : 0;
+    const dose = adding
+      ? clamp((f - 0.11) / 0.8) * Math.min(s.params.dose, 50 - s.volume)
+      : s.pending || 0;
+    const h = titration ? (25 * fill + s.volume + dose) * 0.0204 : s.params.water * 0.00404 * fill;
+    const top = (0.125 + 0.97 * h) * (titration ? 0.74 : 1);
+    liquid.scale.y = Math.max(0.0001, h);
+    const rim = titration ? 2.23 : 2.93;
+    spout.visible = pouring;
+    spout.position.set(0.38, rim + 2 * (1 - windowAt(f, 0.15, 0.85)), 0.23);
+    stream.visible = pouring && f > 0.15 && f < 0.85;
+    const falling = clamp((f - 0.15) / 0.06);
+    const dy = (rim - top) * falling;
+    stream.position.set(0.38, rim - dy * 0.5, 0.23);
+    stream.scale.set(0.88 + 0.12 * Math.sin(f * 30), Math.max(0.01, dy), 0.91);
+    const pip = indicator ? windowAt(f, 0.34, 0.67) : 0;
+    const rise = ease(pip * 1.65);
+    pipette.position.set(
+      mix(1.17, 0.22, ease((pip - 0.5) * 2)),
+      mix(0.105, rim, rise),
+      mix(0.63, 0.1, pip),
+    );
+    pipette.rotation.z = mix(-Math.PI / 2, -0.12, pip);
+    const fall = indicator ? clamp((f - 0.38) / 0.25) : (clamp((f - 0.12) / 0.77) * 4) % 1;
+    drop.visible = (indicator || adding) && fall > 0 && fall < 1 && (!adding || f < 0.89);
+    drop.position.set(
+      indicator ? 0.22 : -0.16,
+      mix(indicator ? rim : 2.08, top, fall ** 2),
+      indicator ? 0.1 : -0.42,
+    );
+    drop.scale.y = 1.45;
+    wave.visible =
+      (pouring && fill > 0 && fill < 1) || adding || (indicator && f > 0.63 && f < 0.82) || k === 'mix';
+    wave.position.set(0, top + 0.017, 0);
+    wave.scale.setScalar(0.1 + 0.53 * ((f * 5) % 1));
+    if (titration) {
+      const amount = s.loaded ? 1 - (s.volume + dose) / 50 : k === 'burette' ? ease(f) : 0;
+      column.visible = amount > 0;
+      column.scale.y = Math.max(0.0001, amount * 2.76);
+      column.position.y = 2.47 + column.scale.y / 2;
+      valve.rotation.z = adding ? (windowAt(f, 0.17, 0.83) * Math.PI) / 2 : 0;
+      const depth = windowAt(f, 0.26, 0.74);
+      stir.visible = k === 'mix';
+      stir.position.set(0.34 * Math.cos(13 * f), 1.48 + 2.02 * (1 - depth), 0.34 * Math.sin(13 * f));
+      stir.rotation.z = -0.13;
+      probe.visible = k === 'measure';
+      probe.position.set(0.28, 0.25 + 2.5 * (1 - depth), 0.25);
+      const reading = f < 0.36 ? 'pH' : titrationPH(s.params, s.volume + dose).toFixed(2);
+      if (probe.visible && screen.userData.v !== reading) {
+        screen.userData.v = reading;
+        screen.material.map?.dispose();
+        screen.material.map = print(230, 110, (c) => {
+          c.fillStyle = '#b0d8be';
+          c.fillRect(0, 0, 230, 110);
+          c.fillStyle = '#162d31';
+          c.font = 'bold 64px monospace';
+          c.textAlign = 'center';
+          c.fillText(reading, 115, 55);
+        });
+        screen.material.needsUpdate = true;
+      }
+    } else {
+      stir.visible = probe.visible = false;
+      const cut = k === 'cut' ? windowAt(f, 0.43, 0.57) : 0;
+      scalpel.position.set(
+        mix(2.03, -0.69, cut),
+        0.05 + cut * 0.17 + 0.57 * Math.sin(cut * Math.PI),
+        1.5 - 0.25 * cut + 0.33 * Math.sin(cut * Math.PI),
+      );
+      scalpel.rotation.set(1.57 * cut, -0.37 * (1 - cut), cut * 0.08);
+      const pick = k === 'take' ? ease(f) : s.took ? 1 : k === 'drop' ? 1 - ease(f) : 0;
+      const carry = k === 'lift' ? ease(f) : s.lifted && s.took ? 1 : k === 'drop' ? 1 - ease(f) : 0;
+      const up = ease(carry * 1.65),
+        across = ease((carry - 0.44) / 0.56);
+      const grip = new T.Vector3(
+        mix(-1.61, -0.12, across),
+        mix(0.17, 2.99, up),
+        mix(1.25, 0.15, across),
+      );
+      const rot = mix(0, 0.17, pick);
+      const hand = new T.Vector3(2.32, 0.064, 1.05);
+      const desired = grip.clone().add(new T.Vector3(1.31 * Math.cos(rot), 1.31 * Math.sin(rot), 0));
+      if (k === 'drop') {
+        desired.set(1.18, 3.21, 0.15);
+        const retreat = ease(f * 2);
+        desired.x += 1.25 * retreat;
+        desired.z += 0.9 * retreat;
+        hand.lerp(desired, 1 - ease((f - 0.5) * 2));
+      } else {
+        hand.lerp(desired, pick);
+        hand.y += Math.sin(Math.PI * pick) * 0.65;
+        hand.z += Math.sin(Math.PI * pick) * 0.65;
+      }
+      tweezers.position.copy(hand);
+      tweezers.rotation.set(0, -0.45 * (1 - pick), rot);
+      piece.position.copy(grip);
+      if (k === 'drop') piece.position.set(-0.12, mix(2.99, top + 0.06, f * f), 0.15);
+    }
+
     let color = 0xe1f8ff;
-    if (s.pink) color = 0xff56af;
+    if (s.pink || (s.mixed && titrationPH(s.params, s.volume + dose) > 8.2)) color = 0xff56af;
     if (s.params.indicator === 'universal' && s.drops)
       color = s.pH > 10 ? 0x844eff : s.pH > 8 ? 0x287eff : 0x44f399;
+    surface.material.color.set(color === 0xe1f8ff ? 0xb7e3ee : color);
     mat.water.color.set(color);
     cap.visible = s.params.lid;
     shield.visible = s.params.shield && s.phase === 'react';
     beaker.visible = !s.broke;
-    liquid.visible = !s.broke;
+    liquid.visible = !s.broke && fill > 0;
     const reacting = s.phase === 'react' && !titration;
-    piece.visible = !titration && (s.took || s.prepped || reacting) && !s.melted;
+    piece.visible =
+      !titration && (s.took || s.prepped || reacting || (k === 'cut' && f > 0.49)) && !s.melted;
     pellet.visible = reacting && s.melted;
-    if (s.took) {
-      tweezers.position.set(0.85, 3.27, 0.14);
-      tweezers.rotation.set(0, 0, 0.26);
-    } else {
-      tweezers.position.set(2.32, 0.064, 1.05);
-      tweezers.rotation.set(0, -0.45, 0);
-    }
     if (reacting) piece.position.set(s.sodiumX, 0.14 + h * 0.97, 0.08 * Math.sin(s.time * 8));
-    else if (s.took) piece.position.set(-0.38, 2.95, 0.15);
-    else piece.position.set(-1.61, 0.157, 1.25);
     pellet.position.copy(piece.position);
     const scale = reacting ? Math.cbrt(s.na / s.na0) : 1;
     piece.scale.setScalar(scale);

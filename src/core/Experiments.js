@@ -77,13 +77,18 @@ export const labs = [
 ];
 export const isChem = (id) => id === 'sodium-water';
 
+export function titrationPH(p, volume) {
+  const excess = (25 * p.acid - volume * p.base) / (25 + volume);
+  const h = (Math.abs(excess) + Math.sqrt(excess ** 2 + 4e-14)) / 2;
+  return excess >= 0 ? -Math.log10(h) : 14 + Math.log10(h);
+}
 export class Experiment {
   constructor(id) {
     this.id = id;
     this.params = {
       acid: 0.1,
       base: 0.1,
-      dose: 1,
+      dose: 5,
       volts: 6,
       ohms: 12,
       kelvin: 300,
@@ -97,7 +102,7 @@ export class Experiment {
     this.time = 0;
     this.volume = 0;
     this.layer = 0;
-    this.part = 0;
+    this.part = null;
     this.beat = 0;
     this.short = false;
     this.running = false;
@@ -108,13 +113,11 @@ export class Experiment {
     const p = this.params;
     switch (this.id) {
       case 'titration': {
-        const excess = (25 * p.acid - this.volume * p.base) / (25 + this.volume);
-        const h = (Math.abs(excess) + Math.sqrt(excess ** 2 + 4e-14)) / 2;
-        this.pH = excess >= 0 ? -Math.log10(h) : 14 + Math.log10(h);
+        this.pH = titrationPH(p, this.volume);
         this.pink = this.pH > 8.2;
         this.equivalent = (25 * p.acid) / p.base;
         if (!this.volume) this.curve = [];
-        this.curve.push([this.volume, this.pH]);
+        if (this.curve.at(-1)?.[0] !== this.volume) this.curve.push([this.volume, this.pH]);
         break;
       }
       case 'ohms-law':
@@ -137,29 +140,28 @@ export class Experiment {
     if (this.id === 'gas-pressure') this.travel = (this.travel || 0) + dt * this.speed * 0.001;
   }
   act() {
-    if (this.id === 'titration') {
-      this.volume = Math.min(50, Math.round((this.volume + this.params.dose) * 10) / 10);
-    } else if (this.id === 'frog-anatomy') {
-      this.layer = (this.layer + 1) % 4;
-      this.part = 0;
-    } else {
-      this.short = false;
-      this.running = !this.running;
-    }
+    this.short = false;
+    this.running = !this.running;
     this.compute();
   }
 }
 export function createState(id) {
-  if (!isChem(id)) return new Experiment(id);
-  const state = new ChemEngine();
-  state.safety = { goggles: true, gloves: true, coat: true };
+  const state = isChem(id) ? new ChemEngine() : new Experiment(id);
+  state.id = id;
+  state.safety ??= { goggles: false, gloves: false, coat: false };
+  if (isChem(id)) state.params.indicator = 'phenol';
+  state.step = 0;
+  state.log = [];
+  state.motion = null;
+  state.seen = [];
+  state.complete = false;
   return state;
 }
 export function measurements(s) {
   switch (s.id) {
     case 'titration':
       return [
-        [tr('NaOH hajmi', 'Объём NaOH'), s.volume, 'mL', 'pipette'],
+        [tr('NaOH hajmi', 'Объём NaOH'), s.volume + (s.pending || 0), 'mL', 'pipette'],
         ['pH', s.pH, '', 'droplets'],
         [tr('Ekvivalent hajm', 'Экв. объём'), s.equivalent, 'mL', 'beaker'],
       ];

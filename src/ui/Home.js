@@ -1,0 +1,60 @@
+import { tr, labs } from '../core/Experiments.js';
+import { t } from '../i18n/index.js';
+import { icon } from './AppShell.js';
+import { Storage } from '../core/Storage.js';
+
+export const subjects = { chem: 'flask-conical', phys: 'atom', bio: 'leaf' };
+export function notebookKey() {
+  const session = Storage.getSession();
+  return 'book_' + JSON.stringify([session?.name, session?.region, session?.school]);
+}
+export function home(shell) {
+  const book = Storage.get(notebookKey(), {});
+  shell.app.innerHTML = `<section class="welcome">
+ <div class="hero"><img class="explore" src="./assets/explore.webp" alt="" fetchpriority="high" width="1536" height="1024">
+ <div class="intro">
+ <h1>${tr('Tajriba qiling.', 'Пробуйте.')}<br><span>${tr('Kashf eting.', 'Открывайте.')}</span></h1>
+ <p>${tr('Virtual laboratoriyada asboblarni o‘zingiz boshqaring va har bir o‘zgarishni kuzating.', 'Управляйте приборами в виртуальной лаборатории и наблюдайте за результатом каждого действия.')}</p>
+ <div class="row hero-buttons"><a class="primary" href="#/catalog">${tr('Tajribalarni ko‘rish', 'Все опыты')}${icon('arrow-right', 20)}</a>
+ <button id="how">${icon('circle-play', 21)}${tr('Qanday ishlaydi?', 'Как это работает?')}</button></div>
+ </div></div>
+ <div class="row split subjects-title"><h2>${tr('Fanni tanlang', 'Выберите предмет')}</h2>
+ <a class="accent" href="#/catalog">${tr('Barcha tajribalar', 'Все опыты')}${icon('arrow-right', 17)}</a></div>
+ <div class="subjects">${Object.entries(subjects)
+   .map(([key, sym]) => {
+     const list = labs.filter((l) => l.subject === key),
+       n = list.filter((l) => book[l.id]).length;
+     return `<a class="course ${key}" href="#/catalog?subject=${key}"><i>${icon(sym, 23)}</i>
+ <strong>${t('common.' + key)}</strong><span>${n ? tr(n + ' / ' + list.length + ' yakunlandi', 'Пройдено ' + n + ' из ' + list.length) : tr(list.length + ' ta tajriba', list.length + ' опыта')}</span>
+ <b>${icon('arrow-up-right', 19)}</b></a>`;
+   })
+   .join('')}</div></section>`;
+  shell.app.querySelector('#how').onclick = () =>
+    shell.showModal(`<div class="modal"><h2>${tr('Birinchi tajribangiz', 'Ваш первый опыт')}</h2>
+ ${[
+   [
+     'layout-grid',
+     tr(
+       'Fanni, so‘ng tajribani tanlang. Masalan, fizikada lampochkani yoqib ko‘ring.',
+       'Выберите предмет и опыт. Например, попробуйте зажечь лампу в разделе физики.',
+     ),
+   ],
+   [
+     'mouse-pointer-click',
+     tr(
+       'Ko‘rsatmani o‘qing. Asbob belgisini bosing yoki nishonga sudrang. Boshqaruv panelidan ham foydalanishingiz mumkin.',
+       'Прочтите подсказку. Нажмите на метку или перетащите её к цели. Можно использовать и панель управления.',
+     ),
+   ],
+   [
+     'notebook-pen',
+     tr(
+       'Natijani taxmin qiling va o‘lchovlarni solishtiring. Yakunlangan tajribalar shu brauzerda saqlanadi.',
+       'Сделайте прогноз и сравните измерения. Пройденные опыты сохраняются в этом браузере.',
+     ),
+   ],
+ ]
+   .map(([sym, text]) => `<div class="row accent">${icon(sym, 24)}<p>${text}</p></div>`)
+   .join('')}
+ <button class="primary" data-close>${tr('Tushunarli', 'Понятно')}</button></div>`);
+}

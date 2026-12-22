@@ -4,7 +4,9 @@ import { Storage } from '../core/Storage.js';
 import { t } from '../i18n/index.js';
 import { Renderer } from '../graphics/Renderer.js';
 import { gas, circuit } from '../graphics/Physics.js';
-import { Anatomy } from '../graphics/Anatomy.js';
+import { allowed, commit, note, protocol } from '../core/Activities.js';
+import { notebookKey } from './Home.js';
+import { Anatomy, anatomyParts } from '../graphics/Anatomy.js';
 import { icon, button } from './AppShell.js';
 import { controls } from './ControlPanel.js';
 import { InfoPanel, plot } from './InfoPanel.js';
@@ -33,7 +35,7 @@ export class Laboratory {
         <div class="viewer">
           <div class="stage ${this.bio ? 'anatomy' : ''} ${isChem(id) ? 'sodium' : ''}">
             <canvas id="lab-canvas"></canvas>
-            <div class="hud"></div>
+            <button class="piston-handle" hidden>${icon('sliders-horizontal', 18)}</button><div class="dropzone" hidden>${icon('target', 30)}</div><button class="hotspot" hidden>${icon('mouse-pointer-click', 20)}</button><div class="hud"></div>
           </div>
           <div class="readings"></div>
           ${['gas-pressure', 'titration', 'human-heart'].includes(id) ? '<canvas id="curve" width="800" height="235"></canvas>' : ''}
@@ -63,16 +65,14 @@ export class Laboratory {
       const id = this.info.id;
       await this.view.init(id, this.state, { 'gas-pressure': gas, 'ohms-law': circuit }[id]);
       if (this.stopped) return;
-      if (this.bio) {
-        this.view.onSelect = (i) => {
-          this.state.part = i;
-          controls(this);
-          this.refresh();
-        };
-        return;
-      }
+      this.ready = true;
       this.view.state = this.state;
-      this.cameraEvents();
+      if (this.bio) this.view.onSelect = (i) => this.respond(i);
+      else {
+        this.view.afterDraw = () => this.positionTarget();
+        this.cameraEvents();
+      }
+      controls(this);
       this.refresh();
     } catch (err) {
       if (this.stopped) return;
@@ -80,6 +80,8 @@ export class Laboratory {
       this.view?.dispose();
       this.view = null;
       this.canvas.hidden = true;
+      this.ready = true;
+      controls(this);
       this.$('.stage').classList.add('fallback');
       this.$('.stage').insertAdjacentHTML(
         'beforeend',
@@ -111,7 +113,7 @@ export class Laboratory {
       <a class="icon" href="#/${this.back}" aria-label="${t('common.back')}">${icon('arrow-left', 20)}</a>
       <h1>${title}</h1><span class="subject">${icon(this.info.icon, 15)}${t('common.' + this.info.subject)}</span></div>
       <div class="row options">
-        ${sodium ? `<div class="mode">${['free', 'exam'].map((m) => `<button data-mode="${m}" aria-pressed="${this.mode === m}" ${this.task || this.state.phase !== 'idle' ? 'disabled' : ''}>${icon(m === 'free' ? 'flask-conical' : 'clipboard-check', 16)}${t('common.' + m)}</button>`).join('')}</div>` : ''}
+        ${sodium ? `<div class="mode">${['free', 'exam'].map((m) => `<button data-mode="${m}" aria-pressed="${this.mode === m}" ${this.task || this.state.phase !== 'idle' || this.state.step || this.state.expired ? 'disabled' : ''}>${icon(m === 'free' ? 'flask-conical' : 'clipboard-check', 16)}${t('common.' + m)}</button>`).join('')}</div>` : ''}
         <button id="guide">${icon('book-open', 17)}${tr('Yo‘riqnoma', 'Инструкция')}</button>
       </div>`;
     this.$('#guide').onclick = () =>
@@ -174,41 +176,190 @@ export class Laboratory {
   }
   reset() {
     this.state = createState(this.info.id);
+    this.$('.dropzone').hidden = true;
     if (this.view) this.view.state = this.state;
     this.start = performance.now();
     audio.setFizz(0);
     this.gauges = new InfoPanel(this.$('.readings'), this.state);
     this.translate();
   }
-  act(step) {
+  bindTool(key) {
+    const handle = this.$('.hotspot');
+    const dest = this.$('.dropzone');
+    const end = {
+      indicator: [0.18, 1.91, 0.14],
+      cut: [-1.64, 0.18, 1.25],
+      take: [-1.61, 0.18, 1.25],
+      lift: [-0.12, 2.6, 0],
+      red: [0.64, 0.15, 0.73],
+      black: [-0.64, 0.15, 0.73],
+    }[key];
+    handle.onpointerdown = null;
+    handle.onclick = () => this.act(key);
+    dest.hidden = true;
+    if (!end) return;
+    handle.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      handle.setPointerCapture(e.pointerId);
+      const rect = this.canvas.getBoundingClientRect();
+      const [x, y] = this.view.project(end);
+      const toX = rect.left + (rect.width * x) / 100;
+      const toY = rect.top + (rect.height * y) / 100;
+      let dragged = false;
+      const move = (m) => {
+        if (!dragged && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 7) return;
+        dragged = true;
+        dest.hidden = false;
+        dest.style.left = x + '%';
+        dest.style.top = y + '%';
+        handle.style.left = m.clientX - rect.left + 'px';
+        handle.style.top = m.clientY - rect.top + 'px';
+        dest.classList.toggle('inside', Math.hypot(toX - m.clientX, toY - m.clientY) < 49);
+      };
+      const release = (m) => {
+        handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+        dest.hidden = true;
+        if (!dragged) return;
+        this.positionTarget();
+        handle.onclick = null;
+        if (m.type === 'pointerup' && Math.hypot(toX - m.clientX, toY - m.clientY) < 49) this.act(key);
+        else {
+          requestAnimationFrame(() => {
+            if (this.target && this.panel.dataset.step === key) handle.onclick = () => this.act(key);
+          });
+          this.shell.showToast(
+            tr(
+              'Belgini nishonga olib boring yoki bir marta bosing.',
+              'Перетащите метку к цели или нажмите на неё.',
+            ),
+          );
+        }
+      };
+      handle.onpointermove = move;
+      handle.onpointerup = handle.onpointercancel = release;
+    };
+  }
+  bindPiston() {
+    const handle = this.$('.piston-handle');
+    const range = this.$('#param-litres');
+    handle.hidden = !range || !this.view?.project;
+    if (handle.hidden) return;
     const s = this.state;
-    if (step === 'reset') return this.reset();
-    if (step === 'quiz') {
+    const title = tr('Hajmni o‘zgartirish', 'Изменить объём');
+    handle.title = title;
+    handle.setAttribute('aria-label', title);
+    handle.onclick = () => range.focus();
+    handle.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      handle.setPointerCapture(e.pointerId);
+      const rect = this.canvas.getBoundingClientRect();
+      const y = (l) => (this.view.project([0, 0.25 + 0.13 * l, 0])[1] * rect.height) / 100;
+      const pixels = (y(20) - y(5)) / 15;
+      const initial = s.params.litres;
+      handle.onpointermove = (m) => {
+        const volume = Math.round(initial + (m.clientY - e.clientY) / pixels);
+        if (volume === s.params.litres) return;
+        range.value = volume;
+        range.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      handle.onlostpointercapture = () => (handle.onpointermove = null);
+    };
+  }
+  positionTarget() {
+    const piston = this.$('.piston-handle');
+    if (piston && !piston.hidden && this.view?.project) {
+      const [x, y] = this.view.project([0, 0.25 + 0.13 * this.state.params.litres, 0]);
+      piston.style.left = x + '%';
+      piston.style.top = y + '%';
+      piston.textContent = this.state.params.litres + ' L';
+    }
+    const hot = this.$('.hotspot');
+    if (!hot || !this.target || !this.view?.project) return;
+    const [x, y] = this.view.project(this.target);
+    hot.hidden = x < 3 || x > 97 || y < 4 || y > 96;
+    hot.style.left = x + '%';
+    hot.style.top = y + '%';
+  }
+  respond(i) {
+    const s = this.state,
+      a = protocol(s)[s.step];
+    if (!this.ready || s.motion || s.expired) return;
+    if (s.complete && this.bio) {
+      s.part = i;
+      controls(this);
+      this.refresh();
+      return;
+    }
+    if (!a || !['choose', 'find'].includes(a.key)) return;
+    const finding = a.key === 'find';
+    if (i !== (finding ? a.part : a.correct)) {
+      const hint = this.$('.hint');
+      hint.textContent = finding
+        ? tr('Bu boshqa tuzilma. ', 'Это другая структура. ') + anatomyParts(s)[i].join(' · ')
+        : a.hint;
+      hint.hidden = false;
+      audio.play('safety');
+      return;
+    }
+    audio.play('ok');
+    this.finishStep(a.key, i);
+  }
+  act(key) {
+    const s = this.state;
+    if (key === 'reset') return this.reset();
+    if (key === 'catalog') {
+      location.hash = '#/' + this.back;
+      return;
+    }
+    if (key === 'quiz' && s.complete) {
       if (s.report) return new PDFModal(this.shell).show(s.report);
       return this.quiz();
     }
-    audio.ensure();
-    if (step === 'cut') s.cut();
-    else if (step === 'take') s.take('forceps');
-    else if (step === 'drop') {
-      if (s.drop() !== 'ok') {
-        this.shell.showToast(t('safety.safetyRequired'), 'error');
-        return;
-      }
-      this.$('.mode')
-        .querySelectorAll('button')
-        .forEach((el) => (el.disabled = true));
-    } else s.act();
-    if ((step === 'drop' || s.running) && matchMedia('(max-width: 760px)').matches) {
-      this.$('.viewer').scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    const a = protocol(s)[s.step];
+    if (!this.ready || !allowed(s, a) || a.key !== key || ['choose', 'find'].includes(key)) return;
+    audio.play(['fill', 'burette', 'charge'].includes(key) ? 'pour' : key === 'dose' ? 'drop' : 'click');
+    if (!a.duration || (key === 'indicator' && s.params.indicator === 'none'))
+      return this.finishStep(key);
+    s.motion = { key, t: 0, duration: a.duration };
     controls(this);
     this.refresh();
+    if (matchMedia('(max-width:760px)').matches && this.canvas.getBoundingClientRect().top < 0)
+      this.$('.stage').scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  finishStep(key, answer) {
+    const s = this.state;
+    s.motion = null;
+    commit(s, key, answer);
+    if (key === 'protect')
+      this.$('.mode')
+        ?.querySelectorAll('button')
+        .forEach((el) => (el.disabled = true));
+    if (s.step === protocol(s).length && s.phase !== 'react') this.complete();
+    controls(this);
+    this.refresh();
+  }
+  complete() {
+    const s = this.state;
+    if (s.complete) return;
+    s.complete = true;
+    if (isChem(s.id)) note(s);
+    audio.play('ok');
+    const key = notebookKey();
+    const saved = Storage.set(key, {
+      ...Storage.get(key, {}),
+      [s.id]: { date: Date.now(), log: s.log },
+    });
+    if (!saved)
+      this.shell.showToast(
+        tr('Brauzer natijani saqlay olmadi.', 'Браузер не сохранил результат.'),
+        'error',
+      );
   }
   advance(dt, now) {
     const s = this.state;
     if (this.mode === 'exam' && !s.expired && s.phase !== 'done' && now - this.start >= 300000) {
       s.expired = true;
+      s.motion = null;
       s.burning = false;
       audio.setFizz(0);
       controls(this);
@@ -227,6 +378,12 @@ export class Laboratory {
       const text = [Math.floor(time / 60), time % 60].map((v) => String(v).padStart(2, '0')).join(':');
       if (text !== this.$('time').textContent) this.$('time').textContent = text;
     }
+    if (s.motion) {
+      s.motion.t = Math.min(1, s.motion.t + Math.min(dt, 0.2) / s.motion.duration);
+      if (s.motion.t >= 1) this.finishStep(s.motion.key);
+      else this.refresh();
+      return;
+    }
     if (!s.running && s.phase !== 'react') return;
     if (s.id === 'ohms-law') {
       s.update(dt);
@@ -240,10 +397,15 @@ export class Laboratory {
       }
       audio.setFizz(s.rate / 75);
       if (s.phase !== 'react') {
+        if (s.phase === 'done') this.complete();
         controls(this);
         if (s.phase === 'done' && this.mode === 'exam') this.quiz();
       }
-    } else s.update(dt);
+    } else {
+      const previous = s.beat;
+      s.update(dt);
+      if (s.beat < previous) audio.play('thump');
+    }
     this.refresh();
   }
   refresh() {
@@ -252,18 +414,18 @@ export class Laboratory {
     this.gauges.update();
     const curve = this.$('#curve');
     if (curve) plot(curve, s);
-    const phase = s.expired
-      ? t('common.timeUp')
-      : s.broke
-        ? tr('Idish sindi', 'Стакан разбит')
-        : s.phase === 'done'
-          ? tr('Yakunlandi', 'Завершено')
-          : s.phase === 'react' || s.running
-            ? tr('Jarayonda', 'В процессе')
-            : s.took
-              ? t('tools.drop')
-              : s.prepped
-                ? t('tools.take')
+    const phase = s.complete
+      ? tr('Yakunlandi', 'Завершено')
+      : s.expired
+        ? t('common.timeUp')
+        : s.broke
+          ? tr('Idish sindi', 'Стакан разбит')
+          : s.phase === 'done'
+            ? tr('Yakunlandi', 'Завершено')
+            : s.phase === 'react' || s.running
+              ? tr('Jarayonda', 'В процессе')
+              : s.motion
+                ? tr('Jarayonda', 'В процессе')
                 : tr('Tayyor', 'Готово');
     const label = this.$('#phase');
     if (label.textContent !== phase) label.textContent = phase;

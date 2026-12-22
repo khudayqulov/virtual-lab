@@ -190,7 +190,17 @@ export function addStudio(scene, mat) {
     new T.PlaneGeometry(25, 12.5),
     new T.MeshBasicMaterial({ map: mat.lab, color: 0xffffff, toneMapped: false }),
   );
-  sky.position.set(0, -0.75, -8);
+  sky.position.set(0, 1.6, -8);
+  // Keep the background behind tall glassware when the camera tilts or zooms out.
+  sky.onBeforeRender = (_renderer, _scene, camera) => {
+    const vertical = 1 / Math.max(0.01, camera.projectionMatrix.elements[5]);
+    const horizontal = 1 / Math.max(0.01, camera.projectionMatrix.elements[0]);
+    const scale = Math.max(1, (2.5 + vertical * 19) / 6.25, (3 + horizontal * 19) / 12.5);
+    if (sky.scale.x !== scale) {
+      sky.scale.setScalar(scale);
+      sky.updateMatrixWorld();
+    }
+  };
   scene.add(sky);
   const table = new T.Mesh(new T.PlaneGeometry(22, 12), mat.bench);
   table.rotation.x = -Math.PI / 2;

@@ -3,36 +3,59 @@ import { Storage } from './core/Storage.js';
 import { labs, tr } from './core/Experiments.js';
 import { AppShell, icon, escape } from './ui/AppShell.js';
 import { TeacherPanel } from './ui/TeacherPanel.js';
-import { Laboratory } from './ui/Laboratory.js';
+import { home, subjects, notebookKey } from './ui/Home.js';
+let navigation = 0;
 
 const shell = new AppShell();
 const app = shell.app;
 let active;
 const tiers = { school: 'maktab', abit: 'abituriyent', stud: 'talaba' };
 
-function catalog(tier, home) {
+function catalog(tier, subject) {
+  const selected = subject ? '?subject=' + subject : '';
+  const book = Storage.get(notebookKey(), {});
   app.innerHTML = `<section class="page">
-    <h1>${home ? t('hero.t1') + ' ' + t('hero.t2') : t('nav.catalog')}</h1>
-    ${home ? `<p>${t('hero.sub')}</p><a class="primary" href="#/lab">${t('hero.cta')}${icon('arrow-right')}</a>` : ''}
-    <div class="filters"><a class="${!tier ? 'selected' : ''}" href="#/catalog">${tr('Barchasi', 'Все')}</a>
+    <h1>${subject ? t('common.' + subject) : t('nav.catalog')}</h1>
+    <div class="filters topics">${['', ...Object.keys(subjects)].map((k) => `<a class="${k === subject ? 'selected' : ''}" href="#/${tiers[tier] || 'catalog'}${k ? '?subject=' + k : ''}">${k ? icon(subjects[k]) + t('common.' + k) : tr('Barcha fanlar', 'Все предметы')}</a>`).join('')}</div>
+    <div class="filters"><a class="${!tier ? 'selected' : ''}" href="#/catalog${selected}">${tr('Barchasi', 'Все')}</a>
     ${Object.entries(tiers)
       .map(
         ([id, path]) =>
-          `<a class="${tier === id ? 'selected' : ''}" href="#/${path}">${t('tiers.' + id)}</a>`,
+          `<a class="${tier === id ? 'selected' : ''}" href="#/${path}${selected}">${t('tiers.' + id)}</a>`,
       )
       .join('')}</div>
-    <div class="catalog">${labs
-      .filter((l) => !tier || l.tiers.includes(tier))
-      .map(
-        (l) => `
-      <a class="panel" href="#/lab?id=${l.id}&tier=${tier || ''}" data-lab="${l.id}">
-        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}</div>
+    <div class="catalog">${
+      labs
+        .filter((l) => (!subject || l.subject === subject) && (!tier || l.tiers.includes(tier)))
+        .map(
+          (l) => `
+      <a class="panel" href="#/lab?id=${l.id}&tier=${tier || ''}&subject=${subject}" data-lab="${l.id}">
+        <div class="row accent">${icon(l.icon, 25)}${t('common.' + l.subject)}${book[l.id] ? icon('circle-check') : ''}</div>
         <h2>${tr(...l.name)}</h2><div class="row split"><code>${l.formula}</code>${icon('arrow-right')}</div>
       </a>`,
-      )
-      .join('')}</div></section>`;
+        )
+        .join('') ||
+      `<p>${tr('Bu bosqichda tajriba yo‘q.', 'На этом уровне пока нет опытов.')}</p><a href="#/catalog${selected}">${tr('Barcha bosqichlar', 'Все уровни')}</a>`
+    }</div></section>`;
 }
 
+function journal() {
+  const book = Storage.get(notebookKey(), {});
+  const done = labs.filter((l) => book[l.id]);
+  if (!done.length) return '';
+  return `<section class="page journal-history">
+ <h2>${icon('notebook-pen')}${tr('Kuzatuv daftari', 'Журнал наблюдений')} · ${done.length} / ${labs.length}</h2>
+ <p>${tr('Har bir tajribaning oxirgi natijasi shu brauzerda saqlanadi.', 'Здесь сохранён последний результат каждого опыта в этом браузере.')}</p>
+ ${done
+   .map((l) => {
+     const entry = book[l.id];
+     return `<details class="panel"><summary>${tr(...l.name)} <small>${Storage.formatDate(entry.date)}</small></summary>
+ <ol>${entry.log.map((row) => `<li>${escape(row.values)}</li>`).join('')}</ol>
+ ${l.id === 'frog-anatomy' ? `<p>${tr('4 ta qatlam, 11 ta tuzilma', '4 слоя, 11 структур')}</p>` : ''}
+ <a class="accent" href="#/lab?id=${l.id}">${icon('rotate-ccw')}${tr('Qayta bajarish', 'Повторить опыт')}</a></details>`;
+   })
+   .join('')}</section>`;
+}
 function student(task) {
   const session = Storage.getSession();
   const name = session?.name || t('profile.guest');
@@ -45,7 +68,7 @@ function student(task) {
     <button class="primary">${task ? t('hero.cta') : tr('Saqlash', 'Сохранить')}</button>
     ${!task && session ? `<button type="button" id="logout">${t('nav.logout')}</button>` : ''}
   </form>
-  ${task ? '' : `<h2>${t('profile.history')} · ${history.length}</h2>${table(history)}`}</section>`;
+  ${task ? '' : `${journal()}<h2>${t('profile.history')} · ${history.length}</h2>${table(history)}`}</section>`;
   app.querySelector('form').onsubmit = (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));
@@ -71,11 +94,14 @@ function table(results) {
     </tr></thead><tbody>${results.map((r, i) => `<tr><td>${i + 1}</td><td>${escape(r.name)}</td><td>${escape(r.school || '—')}</td><td>${Storage.formatDate(r.createdAt)}</td><td class="accent">${Number(r.score)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
-function route(languageChange = false) {
-  const url = new URL(location.hash.slice(1) || '/lab', location.href);
+async function route(languageChange = false) {
+  const current = ++navigation;
+  const url = new URL(location.hash.slice(1) || '/home', location.href);
   const [, page, code] = url.pathname.split('/');
   const tier = Object.keys(tiers).find((k) => tiers[k] === page);
-  const key = tier || page === 'home' ? 'catalog' : page;
+  const key = tier || page === 'lab' ? 'catalog' : page || 'home';
+  document.body.classList.toggle('landing', key === 'home');
+  document.title = 'VirtualLab';
   shell.renderNav(key);
   if (languageChange && active) {
     active.translate();
@@ -87,11 +113,26 @@ function route(languageChange = false) {
   app.replaceChildren();
   window.scrollTo(0, 0);
   const params = url.searchParams;
+  const subject = Object.hasOwn(subjects, params.get('subject')) ? params.get('subject') : '';
   switch (page) {
+    case '':
+    case 'home':
+      home(shell);
+      break;
     case 'lab': {
-      const lab = labs.find((l) => l.id === params.get('id')) || labs[0];
+      const lab = labs.find((l) => l.id === params.get('id'));
+      if (!lab) return catalog(null, subject);
+      app.textContent = tr('Sahna tayyorlanmoqda…', 'Загрузка сцены…');
+      const { Laboratory } = await import('./ui/Laboratory.js');
+      if (current !== navigation) return;
       const task = Storage.getTaskByCode(params.get('assignment'));
-      active = new Laboratory(shell, lab, tiers[params.get('tier')] || 'catalog', task);
+      active = new Laboratory(
+        shell,
+        lab,
+        (Object.hasOwn(tiers, params.get('tier')) ? tiers[params.get('tier')] : 'catalog') +
+          (subject ? '?subject=' + subject : ''),
+        task,
+      );
       active.mount();
       break;
     }
@@ -118,7 +159,7 @@ function route(languageChange = false) {
       student();
       break;
     default:
-      catalog(tier, page === 'home');
+      catalog(tier, subject);
   }
 }
 await i18n.init();

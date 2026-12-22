@@ -52,8 +52,14 @@ export class InfoPanel {
     const s = this.state;
     measurements(s).forEach(([, value], i) => {
       const item = this.panel.children[i];
-      const decimals = i === 1 || s.id === 'ohms-law' ? 2 : 1;
-      item.querySelector('b').textContent = value.toFixed(decimals);
+      const decimals = i === 1 || s.id === 'ohms-law' || (s.id === 'human-heart' && i === 2) ? 2 : 1;
+      const empty =
+        (!s.filled && ['titration', 'sodium-water'].includes(s.id)) ||
+        (!s.sealed && s.id === 'gas-pressure');
+      const missing = empty || (s.pending && i === 1);
+      item.querySelector('b').textContent = missing ? '—' : value.toFixed(decimals);
+      item.querySelector('canvas').hidden = !!missing;
+      if (missing) return;
       const series = this.samples[i];
       if (!series.length) series.push(value, value);
       if (s.time !== this.last || value !== series.at(-1)) {
@@ -75,6 +81,15 @@ export function plot(canvas, s) {
     w = canvas.width,
     h = canvas.height;
   ctx.clearRect(0, 0, w, h);
+  if (
+    (s.id === 'gas-pressure' && !s.sealed) ||
+    (s.id === 'titration' && !s.filled) ||
+    (s.id === 'human-heart' && !s.time)
+  ) {
+    canvas.hidden = true;
+    return;
+  }
+  canvas.hidden = false;
   ctx.font = '18px Inter';
   ctx.fillStyle = '#91a8be';
   const heart = s.id === 'human-heart';
