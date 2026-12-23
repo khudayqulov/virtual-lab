@@ -4,6 +4,7 @@ import { materials, addStudio, SelectiveBloom } from './Studio.js';
 import { mesh, ring, print, solid, cylinder } from './Glassware.js';
 import { catalog } from '../core/Inventory.js';
 import { readout, circuit, mechanics } from '../core/Sandbox.js';
+import { lampLight } from '../core/Circuit.js';
 import { tint, volume } from '../core/Mixture.js';
 import { roomModel } from './RoomModels.js';
 import { specimen } from './Specimens.js';
@@ -80,7 +81,10 @@ export class RoomView extends Renderer {
     for (const a of state.items) {
       const previous = this.models.get(a.id);
       const { x, z, ...attrs } = a;
-      const signature = JSON.stringify([attrs, readout(a, state)]);
+      const signature = JSON.stringify([
+        attrs,
+        a.key === 'lamp' ? circuit(a, state).power : readout(a, state),
+      ]);
       if (previous?.userData.signature === signature) continue;
       if (previous) this.drop(previous);
       const g = new T.Group();
@@ -217,7 +221,7 @@ export class RoomView extends Renderer {
       showPour(this, this.manual);
     }
     if (this.pouring) this.positionPour();
-    if (!this.pouring && !this.drag && !this.animateId && !this.filling && !this.sink)
+    if (!this.pouring && !this.drag && !this.grip && !this.animateId && !this.filling && !this.sink)
       this.reflect(this.gl, cam, 0.72);
     if (this.fx.children.length) this.bloom.render();
     else this.gl.render(this.scene, cam);
@@ -389,15 +393,38 @@ export class PlanView {
         c.fillStyle = '#cef0ff';
         c.lineWidth = 7;
         if (a.key === 'lamp') {
-          if (power.current) {
-            c.shadowBlur = 38;
-            c.shadowColor = '#ffb735';
-            c.fillStyle = '#ffdf79';
+          const light = lampLight(power.power);
+          if (light) {
+            c.shadowBlur = 7 + light * 74;
+            c.shadowColor = 'rgba(255,181,47,' + light + ')';
+            const fill = c.createRadialGradient(0, -18, 0, 0, -19, 33);
+            fill.addColorStop(
+              0,
+              'rgb(' +
+                Math.min(255, 86 + 470 * light) +
+                ',' +
+                (52 + 315 * light) +
+                ',' +
+                (24 + 234 * light) +
+                ')',
+            );
+            fill.addColorStop(
+              1,
+              'rgb(' +
+                Math.min(255, 50 + 369 * light) +
+                ',' +
+                (19 + 291 * light) +
+                ',' +
+                (7 + 108 * light) +
+                ')',
+            );
+            c.fillStyle = fill;
           }
           c.beginPath();
           c.arc(0, -19, 32, 0, Math.PI * 2);
-          if (power.current) c.fill();
+          if (light) c.fill();
           c.stroke();
+          c.fillStyle = '#c8d2df';
           c.fillRect(-16, 17, 32, 10);
         } else if (a.key === 'switch') {
           c.strokeStyle = '#ffb54e';

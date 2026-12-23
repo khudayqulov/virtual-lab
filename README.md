@@ -38,10 +38,19 @@ Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani bosh
 
 **Elektr zanjiri**
 
-1. Batareya va lampochkani bir-biridan sal uzoqroqqa qo‘ying. Simni stolga olib chiqing. Bir uchini batareyaning **+** kontaktiga, ikkinchisini lampochkaning bo‘sh kontaktiga torting.
-2. Ikkinchi sim bilan lampochkaning qolgan kontaktini batareyaning **−** kontaktiga ulang. 6 V va 12 Ω da tok 0,5 A bo‘ladi. Bo‘sh kontaktdan boshqasiga bevosita tortib ham yangi sim olish mumkin.
-3. Kontaktni uzish uchun sim uchini stolga torting. Kalitni zanjirga ketma-ket ulang, dastasini pastga yoki yuqoriga suring. Ampermetrni ketma-ket ulang. Voltmetrni o‘lchanadigan qismga olib boring.
-4. Bitta kontaktga faqat bitta uch ulanadi. Model batareyaning qutblarini hisobga oladi. Qisqa tutashuvda virtual himoya tokni to‘xtatadi. Haqiqiy batareyaning qutblarini o‘zaro tutashtirmang.
+1. Stolga bitta batareya va ikkita lampochka qo‘ying. Simni javondan oling yoki bir kontaktdan boshqasiga torting. Bir kontaktga bir nechta sim ulash mumkin. Kontakt yonidagi raqam shu joydagi simlar sonini ko‘rsatadi.
+2. **Ketma-ket ulash** uchun batareyaning **+** qutbidan birinchi lampochkaga, birinchi lampochkaning ikkinchi kontaktidan ikkinchi lampochkaga, undan **−** qutbga sim torting.
+3. **Parallel ulash** uchun har bir lampochkaning bir kontaktini **+** ga, qolganini **−** ga ulang. Rangli simni bir uchiga yaqin joydan ushlab boshqa kontaktga yoki bo‘sh joyga torting. Simlar ustma-ust tushsa, kontaktga teging va kerakli simni ro‘yxatdan tortib oling.
+4. Har ikki holatda bitta lampochkaning simini ajrating. Qaysi ulanishda ikkinchi lampochka yonib qoladi? Ampermetrni o‘lchanadigan tarmoqqa ketma-ket ulang. Voltmetrni kerakli lampochkaga olib boring.
+
+**6 V batareya va ikkita 12 Ω lampochka uchun kutiladigan natija**
+
+| Ulanish | Umumiy qarshilik | Batareya toki | Har bir lampochkadagi kuchlanish | Har bir lampochka quvvati |
+|---|---|---|---|---|
+| Ketma-ket | 24 Ω | 0,25 A | 3 V | 0,75 W |
+| Parallel | 6 Ω | 1 A | 6 V | 3 W |
+
+Lampochka yonidagi W qiymati elektr quvvatini bildiradi. Quvvat oshishi bilan lampochka yorqinroq ko‘rinadi. Modelda lampochka qarshiligi o‘zgarmas, simlar va yopiq kalitlar qarshiligi nol deb olinadi. Yorqinlik taqqoslash uchun ko‘rsatiladi. Qisqa tutashuvda virtual himoya zararlangan zanjirni uzadi. Haqiqiy batareyaning qutblarini bevosita tutashtirmang.
 
 **Mexanika va gazlar**
 
@@ -51,7 +60,7 @@ Yukni mayatnik yoki prujina ustiga olib boring. Sekundomerni shtativga olib bori
 
 Lupani namuna ustida yurgizing. Datchikni yurak yoki o‘pka ustiga olib borib, puls yoki nafas grafigini kuzating. Jismoniy yuklama asbobini modelga biriktirib, asbob yuzasini yuqoriga yoki pastga torting. Xuddi shu usulda yoritgich, iqlim kamerasi, lupa va qurbaqa qatlamlarini sozlang. Suv shishasini barg ustida egib, namlikni o‘zgartiring. Asbobni boshqa modelga ko‘chirsangiz, avvalgi namunaning oxirgi qiymati taqqoslash uchun saqlanadi.
 
-Fizika va biologiyada asbobni nomidan ushlab ko‘chiring yoki javonga qaytaring. Simni qaytarish uchun uchini javonga torting. Klaviatura bilan kontaktni tanlash uchun **Tab**, ulash uchun har bir kontaktda **Enter** ni bosing. Ulangan kontaktda **Enter** ni ikki marta bosish sim uchini chiqaradi.
+Fizika va biologiyada asbobni nomidan ushlab ko‘chiring yoki javonga qaytaring. Simni qaytarish uchun uchini javonga torting. Klaviatura bilan kontaktni tanlash uchun **Tab**, ulash uchun har bir kontaktda **Enter** ni bosing. Kontaktda **Enter** ni ikki marta bosing. Bitta sim bo‘lsa, uning uchi ajraladi. Bir nechta bo‘lsa, ro‘yxatdan simni tanlab, **Enter** ni ikki marta bosing.
 
 **Suv krani**. Kimyo laboratoriyasida stakan, menzurka yoki probirkani rakovinaga sudrang. Bo‘sh stol yonidagi **Stakan qo‘yish** tugmasi ham ishlaydi. **Suvni ochish** → kerakli hajmda **Suvni yopish** → **Olish**. Kran idish to‘lganda avtomatik yopiladi. Yana suv qo‘shish uchun yarim to‘lgan idishni kran ostiga qaytaring. **Ortga** suv quyishni bitta amal sifatida bekor qiladi. Javonda **Suv** shishasi ham bor. Paneldagi tugma bilan quysangiz, tanlangan porsiya idishdagi bo‘sh joyga sig‘ishi kerak.
 
@@ -63,7 +72,7 @@ Javondan bir buyumning bir nechta nusxasini olish mumkin. Har bir nusxaning raqa
 
 **Natijani yozish** → **Daftar**. Har bir fan bo‘yicha oxirgi 40 ta yozuv joriy profil uchun shu brauzerda saqlanadi. Mehmon rejimida bir brauzerdagi mehmonlar umumiy daftardan foydalanadi.
 
-Hisoblar soddalashtirilgan o‘quv modellariga asoslangan. Kimyoda hajmlar qo‘shiladi, suyuqlik zichligi 1 g/ml deb olinadi. pH suyultirilgan kuchli kislota va ishqor uchun 25 °C dagi yaqinlashuv bilan aniqlanadi. Elektrda ideal ketma-ket zanjir, mexanikada kichik tebranishlar, gaz uchun ideal gaz tenglamasi ishlatiladi. Biologik ko‘rsatkichlar taxminiy. Javondagi buyumlarning faqat modelga kiritilgan birikmalari natija beradi. WebGL 2 ishlamasa, erkin laboratoriya soddalashtirilgan 2D ko‘rinishga o‘tadi.
+Hisoblar soddalashtirilgan o‘quv modellariga asoslangan. Kimyoda hajmlar qo‘shiladi, suyuqlik zichligi 1 g/ml deb olinadi. pH suyultirilgan kuchli kislota va ishqor uchun 25 °C dagi yaqinlashuv bilan aniqlanadi. Elektrda ketma-ket, parallel va aralash o‘zgarmas tok zanjirlari, mexanikada kichik tebranishlar, gaz uchun ideal gaz tenglamasi ishlatiladi. Biologik ko‘rsatkichlar taxminiy. Javondagi buyumlarning faqat modelga kiritilgan birikmalari natija beradi. WebGL 2 ishlamasa, erkin laboratoriya soddalashtirilgan 2D ko‘rinishga o‘tadi.
 
 ## Tayyor tajribalarni boshqarish
 

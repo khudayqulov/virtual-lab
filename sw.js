@@ -1,5 +1,5 @@
 const prefix = 'virtual-lab-' + self.registration.scope + '-';
-const version = prefix + '8e96d2ebcaca';
+const version = prefix + 'eef267777eb0';
 const files = [
   "./",
   "./assets/atlas.png",
@@ -27,6 +27,7 @@ const files = [
   "./src/core/Activities.js",
   "./src/core/AudioEngine.js",
   "./src/core/ChemEngine.js",
+  "./src/core/Circuit.js",
   "./src/core/Desk.js",
   "./src/core/Experiments.js",
   "./src/core/FreeMode.js",

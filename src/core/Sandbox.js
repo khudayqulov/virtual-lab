@@ -1,4 +1,6 @@
-import { device, placeWire, rebuild, connected, connectFree, loopVoltage } from './Wiring.js';
+import { device, placeWire, rebuild, connected, connectFree } from './Wiring.js';
+import { circuit } from './Circuit.js';
+export { circuit } from './Circuit.js';
 import { sinkAction } from './Sink.js';
 import { outlet, atOutlet, vesselForTap, clearOfTap } from './WaterTap.js';
 import { catalog, shelves, name, label } from './Inventory.js';
@@ -91,31 +93,6 @@ export function mechanics(item, items) {
   return { weight, period, length };
 }
 export const pressure = (a) => 101.325 * (100 / a.value) * ((a.temp + 273.15) / 295.15);
-const degree = (edges, id) => edges.reduce((sum, pair) => sum + pair.filter((n) => n === id).length, 0);
-export function circuit(start, state) {
-  const { items, edges } = state;
-  const connected = new Set([start.id]);
-  for (const id of connected) {
-    for (const pair of edges) if (pair.includes(id)) for (const other of pair) connected.add(other);
-  }
-  const chain = items.filter((i) => connected.has(i.id));
-  const closed = chain.every((a) => degree(edges, a.id) === 2 && (a.key !== 'switch' || a.on));
-  const voltage =
-    closed && state.leads
-      ? loopVoltage(start, state)
-      : chain.reduce((sum, a) => sum + (a.key === 'battery' ? a.value : 0), 0);
-  const ohms = chain.reduce((sum, a) => sum + (['resistor', 'lamp'].includes(a.key) ? a.value : 0), 0);
-  const short = closed && voltage > 0 && !ohms;
-  const current = closed && ohms ? voltage / ohms : 0;
-  const drop =
-    start.key === 'battery'
-      ? start.value
-      : ['resistor', 'lamp'].includes(start.key)
-        ? current * start.value
-        : 0;
-  return { closed, voltage, ohms, short, current, drop };
-}
-
 function physical(a, b, state) {
   if ((device(a) || a.key === 'wire') && device(b))
     return { verb: attach(), run: () => connectFree(state, a, b) };
@@ -207,7 +184,7 @@ export function readout(a, s) {
       p.id == null ? tr('Bo‘sh uch', 'Свободный конец') : label(s.items.find((i) => i.id === p.id)),
     );
   if (d.group === 'circuit') {
-    const { current, closed, short, ohms, voltage, drop } = circuit(a, s);
+    const { current, closed, short, drop, power, ohms, layout } = circuit(a, s);
     const lines = [
       short
         ? tr('Qisqa tutashuv · himoya', 'Короткое замыкание · защита')
@@ -215,9 +192,21 @@ export function readout(a, s) {
           ? tr('Zanjir yopiq', 'Цепь замкнута')
           : tr('Zanjir ochiq', 'Цепь разомкнута'),
       round(current, 3) + ' A',
-      'Σ ' + voltage + ' V · ' + ohms + ' Ω',
     ];
-    if (a.key === 'lamp') lines.push(round(current * drop) + ' W');
+    if (a.key === 'lamp' || a.key === 'resistor')
+      lines.push(round(drop, 3) + ' V', a.value + ' Ω', round(power, 3) + ' W');
+    if (a.key === 'battery') {
+      lines.push(a.value + ' V');
+      if (Number.isFinite(ohms)) lines.push('RΣ ' + round(ohms, 3) + ' Ω');
+    }
+    if (layout)
+      lines.push(
+        layout === 'series'
+          ? tr('Ketma-ket', 'Последовательно')
+          : layout === 'parallel'
+            ? tr('Parallel', 'Параллельно')
+            : tr('Aralash', 'Смешанно'),
+      );
     return lines;
   }
   if (a.key === 'weight')
@@ -466,10 +455,29 @@ export class Sandbox {
       case 'disconnect':
       case 'remove':
         if (device(a)) {
-          for (const w of this.state.leads)
-            for (const [i, p] of w.ends.entries()) {
-              if (p.id === id)
-                w.ends[i] = bounded({ x: a.x + p.side * 0.62, z: a.z + (a.z > 1 ? -0.9 : 0.9) });
+          // Fan out unplugged leads so they remain individually reachable.
+          const loose = this.state.leads.flatMap((w) => w.ends.filter((p) => p.id == null));
+          for (const lead of this.state.leads)
+            for (const [i, p] of lead.ends.entries()) {
+              if (p.id !== id) continue;
+              const near = bounded({ x: a.x + p.side * 0.62, z: a.z + (a.z > 1 ? -0.95 : 0.95) });
+              let best = near;
+              let score = Infinity;
+              for (let x = -3.6; x <= 3.61; x += 0.8)
+                for (let z = -2.2; z <= 2.21; z += 0.88) {
+                  const gap = Math.min(...loose.map((o) => Math.hypot(o.x - x, o.z - z)));
+                  const blocked = this.state.items.some(
+                    (item) => Math.hypot(item.x - x, item.z - z) < 0.98,
+                  );
+                  const loss =
+                    Math.hypot(x - near.x, z - near.z) + (gap < 0.75 ? 100 : 0) + (blocked ? 10 : 0);
+                  if (loss < score) {
+                    score = loss;
+                    best = { x, z };
+                  }
+                }
+              loose.push(best);
+              lead.ends[i] = best;
             }
           rebuild(this.state);
         }

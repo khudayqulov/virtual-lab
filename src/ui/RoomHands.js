@@ -333,7 +333,7 @@ export class RoomHands {
       if (motion && Math.abs(stroke) > 0.04) ui.motion(ui.$('[data-cmd=motion]'), stroke);
       return true;
     }
-    const a = { ...source, value };
+    const a = lever ? { ...source, on: value } : { ...source, value };
     this.ghost.style.left = clamp(e.clientX, 80, innerWidth - 80) + 'px';
     this.ghost.style.top = e.clientY + 'px';
     const description = lever
@@ -356,7 +356,11 @@ export class RoomHands {
     if (!this.frame)
       this.frame = requestAnimationFrame(() => {
         this.frame = 0;
-        this.view.draw();
+        const grip = this.view.grip;
+        const source = this.ui.room.find(grip?.id);
+        if (device(source)) {
+          this.ui.previewCircuit(source, grip.value);
+        } else this.view.draw();
       });
   }
   suppress(e) {
@@ -373,8 +377,9 @@ export class RoomHands {
     this.view.drag = null;
   }
   cancel() {
-    if (this.board?.armed) {
+    if (this.board?.armed || this.board?.expanded) {
       this.board.armed = null;
+      this.board.expanded = null;
       this.board.draw();
       this.ui.status(this.ui.guide());
     }

@@ -1,14 +1,14 @@
 import { tr } from '../core/Experiments.js';
 import { label, name } from '../core/Inventory.js';
 import { bounded, readout, circuit } from '../core/Sandbox.js';
-import { device, plugs, portKey, connected, busy, placeWire } from '../core/Wiring.js';
+import { device, plugs, portKey, connected, sameContact, placeWire } from '../core/Wiring.js';
 import { clamp } from '../core/Desk.js';
 
 const colors = ['#ef4939', '#3077dd', '#139b80', '#d77919'];
 const looseTip = () =>
   tr(
-    'Simning har bir uchini alohida ushlab, bo‘sh kontaktga torting.',
-    'Перетащите каждый конец провода на свободный контакт.',
+    'Har bir sim uchini kontaktga torting. Bir kontaktga bir nechta sim ulash mumkin.',
+    'Перетащите концы к контактам. К одному контакту можно подключить несколько проводов.',
   );
 const detachTip = () =>
   tr(
@@ -74,6 +74,7 @@ export class WireBoard {
       hand?.index,
       this.armed?.port,
       this.armed?.end,
+      this.expanded,
     ]);
     if (signature === this.signature) return;
     this.signature = signature;
@@ -123,7 +124,8 @@ export class WireBoard {
       });
       const [a, b] = pts;
       const span = Math.hypot(b.x - a.x, b.y - a.y);
-      const sag = Math.min(118, rect.height * 0.255, span * 0.36 + 14) * (w.id % 2 === 0 ? 1 : 0.44);
+      const sag =
+        Math.min(118, rect.height * 0.255, span * 0.36 + 14) * [1, 0.44, 0.77, 0.58][-w.id % 4];
       const sign = w.id % 2 === 0 ? -1 : 1;
       const bow = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? sag * sign : 0;
       const dy = bow ? 8 : Math.max(-sag, Math.min(sag, rect.height - Math.max(a.y, b.y) - 7));
@@ -154,6 +156,11 @@ export class WireBoard {
         '" stroke-width="4.6"/><path d="' +
         d +
         '" stroke="#ffffff64" stroke-width="1.2" transform="translate(0,-1)"/></g>';
+      // Grabbing the cable itself moves the nearer plug. Its socket stays
+      // available to start another branch, even if it has several plugs.
+      if (!moving)
+        paths +=
+          '<path data-cable="' + w.id + '" d="' + d + '" stroke="transparent" stroke-width="16"/>';
       if (moving)
         paths +=
           '<circle cx="' +
@@ -167,25 +174,53 @@ export class WireBoard {
     for (const p of this.ports()) {
       const a = this.room.find(p.id);
       const k = portKey(p);
-      const used = taken.get(k);
-      const held = hand?.moved && hand.ends[hand.index] && k === portKey(hand.ends[hand.index]);
-      const end = used && !held ? used.lead.id + ':' + used.end : '';
-      const hot =
-        k === portKey(hand?.target) || k === this.armed?.port || (end && end === this.armed?.end);
+      const attached = (taken.get(k) || []).filter(
+        ({ lead, end }) => !(hand?.moved && hand.id === lead.id && hand.index === end),
+      );
+      const count = attached.length;
+      const hot = k === portKey(hand?.target) || k === this.armed?.port || k === this.expanded;
       const mark = p.side > 0 ? '+' : '−';
       const text =
         label(a) +
         ' · ' +
         (a.key === 'battery' ? mark : p.side > 0 ? tr('o‘ng', 'справа') : tr('chap', 'слева')) +
-        (end ? ' · ' + name('wire') + ' ' + -used.lead.id : '');
+        ' · ' +
+        tr('Simlar', 'Провода') +
+        ' ' +
+        count;
+      const ink = count ? color(attached[0].lead.id) : p.side > 0 ? '#c63825' : '#243648';
+      const dots = count > 1 ? '<small>' + count + '</small>' : '';
       grip(
         this.point(p),
         text,
-        'data-port="' + k + '"' + (end ? ' data-end="' + end + '"' : ''),
-        'socket ' + (end ? 'joined ' : '') + (hot ? 'hot ' : '') + (hand?.moved && !end ? 'aim ' : ''),
-        '<i>' + (a.key === 'battery' ? mark : '') + '</i>',
-        '--lead:' + (end ? color(used.lead.id) : p.side > 0 ? '#c63825' : '#243648'),
+        'data-port="' + k + '" data-count="' + count + '"',
+        'socket ' + (count ? 'joined ' : '') + (hot ? 'hot ' : '') + (hand?.moved ? 'aim ' : ''),
+        '<i>' + (a.key === 'battery' ? mark : '') + '</i>' + dots,
+        '--lead:' + ink,
       );
+      if (this.expanded === k && count && !hand?.moved) {
+        const list = attached.map(({ lead, end }) => {
+          const key = lead.id + ':' + end;
+          const partner = this.room.find(lead.ends[1 - end].id);
+          return (
+            '<button type="button" data-end="' +
+            key +
+            '" style="--lead:' +
+            color(lead.id) +
+            '" class="' +
+            (this.armed?.end === key ? 'hot' : '') +
+            '"><i></i>' +
+            name('wire') +
+            ' ' +
+            -lead.id +
+            ' · ' +
+            (partner ? label(partner) : tr('Bo‘sh', 'Свободно')) +
+            '</button>'
+          );
+        });
+        handles +=
+          '<div class="lead-picker" role="group" aria-label="' + text + '">' + list.join('') + '</div>';
+      }
     }
     this.layer.innerHTML =
       '<svg width="100%" height="100%" fill="none" stroke-linecap="round" aria-hidden="true">' +
@@ -193,7 +228,20 @@ export class WireBoard {
       '</svg>' +
       handles;
   }
-  from(el) {
+  from(el, event) {
+    if (el.dataset.cable) {
+      const lead = this.room.find(Number(el.dataset.cable));
+      const rect = this.scene.getBoundingClientRect();
+      const dist = (p) => {
+        const q = this.point(p);
+        return Math.hypot(event.clientX - rect.left - q.x, event.clientY - rect.top - q.y);
+      };
+      return {
+        id: lead.id,
+        index: dist(lead.ends[0]) < dist(lead.ends[1]) ? 0 : 1,
+        ends: lead.ends.slice(),
+      };
+    }
     if (el.dataset.end) {
       const [id, index] = el.dataset.end.split(':').map(Number);
       const lead = this.room.find(id);
@@ -226,7 +274,22 @@ export class WireBoard {
         return this.commit(h);
       }
     }
-    if (h.id && el.dataset.end === h.end && el.dataset.port) {
+    if (el.dataset.port && h.port === el.dataset.port) {
+      const list = plugs(this.room.state).get(h.port);
+      if (list?.length === 1) {
+        const { lead, end } = list[0];
+        const ends = lead.ends.slice();
+        ends[end] = this.freePoint({ x: x - this.rect.left, y: y - this.rect.top });
+        return this.commit({ id: lead.id, index: end, ends });
+      }
+      if (list?.length) {
+        this.expanded = h.port;
+        this.draw();
+        this.layer.querySelector('.lead-picker button')?.focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (h.id && el.dataset.end === h.end && h.ends[h.index].id != null) {
       h.ends[h.index] = this.freePoint({ x: x - this.rect.left, y: y - this.rect.top });
       return this.commit(h);
     }
@@ -257,14 +320,20 @@ export class WireBoard {
     if (e.type === 'pointerdown') {
       if (hands.hold || e.button !== 0) return false;
       this.armed = null;
-      const el = e.target.closest('[data-stock="wire"],[data-port],[data-end]');
+      const el = e.target.closest('[data-stock="wire"],[data-port],[data-end],[data-cable]');
+      if (!el?.dataset.port && !el?.dataset.end) this.expanded = null;
       if (!el) {
         this.draw();
         return false;
       }
       this.ui.stop();
       hands.dragged = false;
-      hands.hold = { wire: this.from(el), pointer: e.pointerId, startX: e.clientX, startY: e.clientY };
+      hands.hold = {
+        wire: this.from(el, e),
+        pointer: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+      };
       this.ui.el.setPointerCapture(e.pointerId);
       e.preventDefault();
       return true;
@@ -281,12 +350,28 @@ export class WireBoard {
       if (up) {
         hands.hold = null;
         if (h.shelf) this.ui.add('wire');
-        else this.ui.status(h.id ? detachTip() : looseTip());
+        else {
+          const k = portKey(h.id ? h.ends[h.index] : h.ends[0]);
+          const show = k && this.expanded !== k && plugs(this.room.state).has(k);
+          this.expanded = show ? k : null;
+          this.ui.status(
+            show
+              ? tr(
+                  'Ajratish uchun kerakli rangli simni stolga torting. Yangi sim uchun kontaktdan torting.',
+                  'Для отключения потяните выбранный провод на стол. Для новой ветви потяните от контакта.',
+                )
+              : h.id
+                ? detachTip()
+                : looseTip(),
+          );
+          this.draw();
+        }
       }
       return true;
     }
     hands.dragged = true;
     h.moved = true;
+    this.expanded = null;
     const r = (this.rect = this.scene.getBoundingClientRect());
     const x = e.clientX - r.left,
       y = e.clientY - r.top;
@@ -304,8 +389,7 @@ export class WireBoard {
         ? this.freePoint(this.point(h.target))
         : bounded({ x: point.x + (point.x > 0 ? -1.48 : 1.48), z: point.z });
     const key = portKey(h.target);
-    const blocked =
-      key && (plugs(this.room.state, h.id).has(key) || key === portKey(h.ends[1 - h.index]));
+    const blocked = key && key === portKey(h.ends[1 - h.index]);
     const back = hands.overShelf(e);
     if (!up) {
       if (!h.previewed && h.id && connected(this.room.find(h.id))) {
@@ -319,11 +403,13 @@ export class WireBoard {
         back && h.id
           ? tr('Simni javonga qaytaring', 'Вернуть провод на полку')
           : blocked
-            ? busy()
+            ? sameContact()
             : h.target
               ? label(this.room.find(h.target.id)) +
                 ' · ' +
-                tr('Ulash uchun qo‘yib yuboring', 'Отпустите для подключения')
+                (plugs(this.room.state, h.id).has(key)
+                  ? tr('Yana bir sim ulang', 'Добавить провод')
+                  : tr('Ulash uchun qo‘yib yuboring', 'Отпустите для подключения'))
               : looseTip(),
       );
       this.draw();
@@ -334,7 +420,7 @@ export class WireBoard {
     if (back && h.id) {
       this.room.wire(null, h.id);
       this.ui.refresh();
-    } else if (!inside || blocked) this.ui.refresh(blocked ? busy() : null);
+    } else if (!inside || blocked) this.ui.refresh(blocked ? sameContact() : null);
     else {
       h.ends[h.index] = h.target || point;
       const occupied = this.room.state.leads.flatMap((w) =>
@@ -357,7 +443,7 @@ export class WireBoard {
   }
   commit(h) {
     const lead = this.room.wire(h.ends, h.id);
-    if (!lead) return this.ui.refresh(busy());
+    if (!lead) return this.ui.refresh(sameContact());
     const a = this.room.find(lead.ends[h.index].id || lead.ends[1 - h.index].id);
     if (a) this.ui.selected = a.id;
     const lines = a && readout(a, this.room.state);

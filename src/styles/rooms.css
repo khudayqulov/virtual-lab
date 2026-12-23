@@ -1026,3 +1026,144 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px #364762;
 }
+
+.wire-board [data-cable] {
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: grab;
+}
+.wire-board [data-cable]:hover {
+  stroke: #faffff24;
+}
+.wire-pin small {
+  position: absolute;
+  left: 67%;
+  bottom: 59%;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  color: #102136;
+  background: #ffe4b4;
+  border: 1px solid #1d2b37;
+  border-radius: 99px;
+  font:
+    700 10px/13px Mono,
+    monospace;
+  pointer-events: none;
+}
+.lead-picker,
+.circuit-live {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 96%;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  background: #0c1726ed;
+  border: 1px solid #c3ddf33d;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #07193536;
+  color: #f9f9ff;
+  gap: 6px;
+}
+.lead-picker {
+  flex-wrap: wrap;
+  justify-content: center;
+  pointer-events: auto;
+}
+.lead-picker button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: white;
+  font-size: 12px;
+  background: #152639;
+  padding: 7px 9px;
+  border: 1px solid #445468;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.lead-picker button i {
+  height: 13px;
+  width: 13px;
+  border-radius: 50%;
+  background: var(--lead);
+  border: 2px solid #ffdd98;
+  box-shadow: 0 1px 2px #071935;
+}
+.lead-picker button:is(:hover, .hot) {
+  border-color: #77ebcb;
+}
+.circuit-live {
+  pointer-events: none;
+  font:
+    600 clamp(10.5px, 1.05vw, 13px) / 1.35 Mono,
+    monospace;
+  color: #ffe1ac;
+  padding: 7px 13px;
+  z-index: 2;
+  white-space: pre;
+}
+.free-scene:has(.lead-picker) .circuit-live {
+  visibility: hidden;
+}
+.object-tags button[data-key='lamp'] {
+  max-width: 24%;
+  padding: 3px 6px;
+}
+.object-tags .lamp-short {
+  display: none;
+}
+.object-tags [data-power] b {
+  font-family: Mono, monospace;
+  margin-left: 5px;
+  color: #c2cfdf;
+}
+.object-tags [data-power].lit b {
+  color: #ffcf73;
+}
+.object-tags [data-power][aria-pressed='true'] b,
+.object-tags [data-power].aimed b {
+  color: inherit;
+}
+@media (max-width: 740px) {
+  .object-tags [data-key='lamp'] span:first-child {
+    display: none;
+  }
+  .object-tags .lamp-short {
+    display: inline;
+  }
+  .object-tags button[data-key='lamp'] {
+    padding: 3px;
+    font-size: 10px;
+  }
+  .object-tags [data-power] b {
+    margin-left: 3px;
+  }
+  .wire-pin small {
+    min-width: 13px;
+    height: 13px;
+    font:
+      700 9px/11px Mono,
+      monospace;
+  }
+  .lead-picker button {
+    font-size: 10.5px;
+    padding: 6px;
+  }
+}
+.object-tags [data-power] b {
+  border-left: 1px solid currentColor;
+  padding-left: 5px;
+}
+@media (max-width: 740px) {
+  .object-tags [data-power] b {
+    padding-left: 3px;
+  }
+}

@@ -6,6 +6,7 @@ import { vessel } from './Benches.js';
 import { catalog, name } from '../core/Inventory.js';
 import { circuit, mechanics, readout, pressure, biology } from '../core/Sandbox.js';
 import { sediment, tint, volume } from '../core/Mixture.js';
+import { lampLight } from '../core/Circuit.js';
 import { specimen } from './Specimens.js';
 
 const half = Math.PI / 2;
@@ -112,14 +113,41 @@ export function roomModel(g, m, a, state, images) {
     if (key === 'lamp') {
       cylinder(g, steel, 0.247, 0.44, 0, 0.416, 0);
       for (let i = 0; i < 5; i++) ring(g, ink, 0.246, 0.02, 0, 0.26 + i * 0.072, 0);
-      const power = circuit(a, state);
+      const light = lampLight(circuit(a, state).power);
       const bulb = m.glass.clone();
-      if (power.current) {
-        bulb.emissive.set(0xffb326);
-        bulb.emissiveIntensity = Math.min(3, 0.15 + power.drop * power.current * 0.48);
+      let filament = ink;
+      if (light) {
+        bulb.emissive.set(0xff4708).lerp(new T.Color(0xffdf8b), light * light);
+        bulb.emissiveIntensity = 7 * light * light;
+        const heat = new T.Color(0xff8a34).lerp(new T.Color(0xfff4bb), light);
+        filament = new T.MeshBasicMaterial({ color: heat.multiplyScalar(1 + light * 4) });
+        // Soft pool of reflected light below the lamp. Only the filament enters bloom.
+        const pool = mesh(
+          g,
+          new T.PlaneGeometry(3.4, 3.4),
+          new T.MeshBasicMaterial({
+            map: print(128, 128, (c) => {
+              const fade = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+              fade.addColorStop(0, '#ffcd74');
+              fade.addColorStop(0.5, '#ffac4e85');
+              fade.addColorStop(1, '#ff9d4200');
+              c.fillStyle = fade;
+              c.fillRect(0, 0, 128, 128);
+            }),
+            transparent: true,
+            depthWrite: false,
+            blending: T.AdditiveBlending,
+            opacity: light ** 2,
+          }),
+          0,
+          0.024,
+          0,
+        );
+        pool.rotation.x = -half;
+        pool.raycast = () => {};
       }
       ball(g, bulb, 0.408, 0, 0.94, 0);
-      const wire = path(g, power.current ? new T.MeshBasicMaterial({ color: 0xfff4ae }) : ink, 0.018, [
+      const wire = path(g, filament, 0.018, [
         [-0.1, 0.55, 0],
         [-0.17, 0.99, 0],
         [0, 0.91, 0],

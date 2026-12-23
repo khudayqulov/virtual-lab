@@ -47,7 +47,7 @@ test('Bad drops do not change existing plugs, undo history or power', () => {
   const prev = structuredClone(r.state);
   const count = r.undoStack.length;
   for (const ends of [
-    [loose, port(b, -1)],
+    [port(b, -1), port(b, -1)],
     [port(p, 1), loose],
     [port(l, -1), port(l, -1)],
     [port(b, 2), loose],

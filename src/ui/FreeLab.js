@@ -4,13 +4,13 @@ import { icon, escape } from './AppShell.js';
 import { subjects, notebookKey } from './Home.js';
 import { Storage } from '../core/Storage.js';
 import { catalog, shelves, name, label } from '../core/Inventory.js';
-import { Sandbox, readout, mechanics } from '../core/Sandbox.js';
-import { volume } from '../core/Mixture.js';
+import { Sandbox, readout, mechanics, circuit } from '../core/Sandbox.js';
+import { volume, round } from '../core/Mixture.js';
 import { RoomView, PlanView } from '../graphics/RoomView.js';
 import { loadAtlas, specimen } from '../graphics/Specimens.js';
 import { vesselForTap } from '../core/WaterTap.js';
 import { RoomTap } from './RoomTap.js';
-import { device } from '../core/Wiring.js';
+import { device, connected } from '../core/Wiring.js';
 import { RoomHands } from './RoomHands.js';
 
 const rooms = new Map();
@@ -22,8 +22,8 @@ const tips = () => ({
     'Добавьте в стакан воду и песок. Установите фильтр на второй стакан и перелейте смесь.',
   ),
   phys: tr(
-    'Batareya va lampochkani stolga qo‘ying. Ikkita sim oling. Har bir sim bilan batareya va lampochkaning bittadan kontaktini ulang.',
-    'Поставьте батарею и лампу на стол. Возьмите два провода. Каждым соедините по одному контакту батареи и лампы.',
+    'Ikkita lampochkani avval birin-ketin, so‘ng har birini batareyaning ikkala qutbiga ulang. Yorqinlik va quvvatni solishtiring.',
+    'Соедините две лампы сначала последовательно, затем каждую с обоими полюсами батареи. Сравните яркость и мощность.',
   ),
   bio: tr(
     'Ikki barg oling. Ularga turlicha yorug‘lik va namlik berib, ko‘rsatkichlarni solishtiring.',
@@ -36,8 +36,8 @@ const info = () => ({
     'Поднесите сосуд к цели. Не отпуская, ведите вверх для наклона, вниз для остановки. Работает и колесо мыши. Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Потяните сосуд вверх над раковиной, чтобы слить воду. Вращайте пустой сосуд под краном для промывки. Для смесей выберите «В отходы». Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
   ),
   phys: tr(
-    'Simni javondan oling yoki bir kontaktdan boshqasiga torting. Uzish uchun uchini bo‘sh joyga suring. Har kontaktga bitta sim ulanadi. Kalit dastasiga teging. Buyumni nomidan ushlab suring yoki javonga qaytaring. Qiymatni asbob ustida yuqoriga yoki pastga tortib sozlang. Yukni osing va tortib qo‘yib yuboring. O‘lchov asbobini mos qurilmaga olib boring.',
-    'Возьмите провод с полки или потяните от контакта к контакту. Перетащите конец на стол для отключения. На каждый контакт ставится один штекер. Коснитесь рычага ключа. Перемещайте за подпись, регулируйте движением вверх и вниз. Подвесьте, оттяните и отпустите груз. Подносите измерительные приборы к моделям.',
+    'Simni javondan yoki bevosita kontaktdan torting. Bir kontaktga bir nechta sim ulanadi. Ketma-ket ulash uchun + dan birinchi lampochkaga, undan ikkinchisiga va so‘ng − ga sim torting. Parallel ulash uchun har bir lampochkaning bir uchini + ga, ikkinchisini − ga ulang. Simni ajratish uchun rangli simni stolga torting yoki kontaktga tegib, ro‘yxatdan kerakli simni torting. Lampochka quvvati P = U × I. Batareya qutblarini bevosita tutashtirmang. Kalit dastasiga teging. Buyumni nomidan ushlab suring yoki javonga qaytaring. Qiymatni asbob ustida yuqoriga yoki pastga tortib sozlang. Yukni osing va tortib qo‘yib yuboring. O‘lchov asbobini mos qurilmaga olib boring.',
+    'Тяните провод с полки или от контакта. К контакту можно подключать несколько проводов. Последовательно соедините +, первую лампу, вторую и −. Для параллельной схемы подключите каждую лампу к обоим полюсам. Чтобы отключить провод, потяните его за цветную часть или коснитесь контакта и вытяните провод из списка. Мощность лампы P = U × I. Не соединяйте полюса батареи напрямую. Коснитесь рычага ключа. Перемещайте за подпись, регулируйте движением вверх и вниз. Подвесьте, оттяните и отпустите груз. Подносите измерительные приборы к моделям.',
   ),
   bio: tr(
     'Lupani namuna bo‘ylab suring. Datchikni yurak yoki o‘pka ustiga olib boring. Yoritgichni ko‘z yoki bargga, yuklamani yurak yoki o‘pkaga, iqlim kamerasini bargga olib boring. Sozlash uchun asbobning ustini tik yo‘nalishda suring. Qurbaqa qatlamlarini ham shu tarzda almashtiring. Suvni barg ustida yuqoriga tortib quying. Natijalar taxminiy.',
@@ -86,6 +86,7 @@ export class FreeLab {
          <button class="primary" data-cmd="start" disabled>${icon('play', 16)}${tr('Tajribani boshlash', 'Начать опыт')}</button></div>
        </div>
        <div class="free-hint"></div>
+       ${s === 'phys' ? '<div hidden class="circuit-live"></div>' : ''}
      </div>
      <div class="free-status" role="status"></div>
     </section>
@@ -180,9 +181,20 @@ export class FreeLab {
       this.drawStock();
       this.$('.stock-grid').scrollTop = 0;
     }
-    if (el.matches('[data-setting]'))
-      this.$('.free-param output').textContent =
-        el.value + ' ' + catalog[this.room.find(this.selected).key].param.unit;
+    if (el.matches('[data-setting]')) {
+      const item = this.room.find(this.selected);
+      this.$('.free-param output').textContent = el.value + ' ' + catalog[item.key].param.unit;
+      if (device(item) && !this.hands?.hold) this.previewCircuit(item, Number(el.value));
+    }
+  }
+  previewCircuit(item, value) {
+    const state = this.room.state;
+    const preview = item.key === 'switch' ? { ...item, on: value } : { ...item, value };
+    const old = this.view.state.items.find((a) => a.id === item.id);
+    if (old && old.value === preview.value && old.on === preview.on) return;
+    const trial = { ...state, items: state.items.map((a) => (a === item ? preview : a)) };
+    this.view.sync(trial, item.id);
+    if (!this.hands.hold) this.status(readout(preview, trial).join(' · '));
   }
   status(text) {
     this.$('.free-status').textContent =
@@ -234,20 +246,23 @@ export class FreeLab {
     if (device(a) && this.room.state.edges.filter((pair) => pair.includes(a.id)).length >= 2)
       return (
         readout(a, this.room.state).join(' · ') +
-        tr(' · Sim uchini ushlab ajrating.', ' · Потяните за конец для отключения.')
+        tr(' · Simni tanlash uchun kontaktga teging.', ' · Коснитесь контакта для выбора провода.')
       );
     if (!a || device(a))
       return (
         (a ? readout(a, this.room.state).slice(0, 2).join(' · ') + ' · ' : '') +
         tr(
-          'Simni javondan oling. Har bir uchini alohida kontaktga torting.',
-          'Возьмите провод с полки. Потяните каждый конец к отдельному контакту.',
+          'Simni javondan yoki kontaktdan torting. Bir kontaktga bir nechta sim ulanadi.',
+          'Тяните провод с полки или от контакта. К контакту можно подключать несколько проводов.',
         )
       );
   }
   refresh(message) {
     const { items, leads } = this.room.state;
-    if (this.hands?.board) this.hands.board.armed = null;
+    if (this.hands?.board) {
+      this.hands.board.armed = null;
+      this.hands.board.expanded = null;
+    }
     if (!this.room.find(this.selected)) this.selected = items.at(-1)?.id;
     this.stop();
     this.tap?.stop();
@@ -271,9 +286,53 @@ export class FreeLab {
     this.tap?.render();
     if (this.ready) this.view.sync(this.room.state, this.selected);
   }
+  meters() {
+    const state = this.view.state;
+    const lamps = state.items.filter((a) => a.key === 'lamp');
+    const box = this.$('.circuit-live');
+    let sample;
+    for (const a of lamps) {
+      const values = circuit(a, state);
+      const tag = this.$('[data-item="' + a.id + '"]');
+      if (!tag) continue;
+      const n = round(values.power, 3);
+      const watts = n === 0 && values.power > 0 ? '<0.001' : String(n);
+      if (tag.dataset.power !== watts) {
+        tag.dataset.power = watts;
+        tag.innerHTML =
+          '<span>' +
+          label(a) +
+          '</span><span class="lamp-short">L' +
+          a.id +
+          '</span><b>' +
+          escape(watts) +
+          ' W</b>';
+        tag.classList.toggle('lit', values.power > 0);
+        tag.setAttribute('aria-label', label(a) + ' · ' + watts + ' W');
+      }
+      if (values.layout && (!sample || a.id === this.selected)) sample = values;
+    }
+    const chosen = state.items.find((a) => a.id === this.selected && device(a));
+    if (chosen) sample = circuit(chosen, state);
+    box.hidden = !sample?.layout || !!this.hands?.board?.expanded;
+    if (box.hidden) return;
+    const layout =
+      sample.layout === 'parallel'
+        ? tr('Parallel', 'Параллельно')
+        : sample.layout === 'series'
+          ? tr('Ketma-ket', 'Последовательно')
+          : tr('Aralash', 'Смешанно');
+    const text =
+      layout +
+      (sample.total != null
+        ? '  ·  IΣ ' + round(sample.total, 3) + ' A  ·  RΣ ' + round(sample.ohms, 2) + ' Ω'
+        : '');
+    if (box.textContent !== text) box.textContent = text;
+  }
   positions() {
     this.tap?.controls.position(this.view);
     this.hands?.board?.draw();
+    if (this.subject === 'phys' && this.started) this.meters();
     this.hands?.instrument?.draw();
     const drag = this.view.drag;
     for (const tag of this.el.querySelectorAll('[data-item]')) {
@@ -321,10 +380,11 @@ export class FreeLab {
           `<button data-use="${b.id}">${op.verb} ${icon('arrow-right', 14)} ${label(b)}</button>`,
         );
     }
+    const leads = state.leads.filter(connected);
     const connections = state.edges
       .map(([i, j], n) =>
         [i, j].includes(a.id)
-          ? `<button data-wire="${n}">${icon('x', 14)} ${label(this.room.find(i === a.id ? j : i))}</button>`
+          ? `<button data-wire="${n}">${icon('x', 14)} ${name('wire')} ${-leads[n].id} · ${label(this.room.find(i === a.id ? j : i))}</button>`
           : '',
       )
       .join('');
@@ -427,6 +487,7 @@ export class FreeLab {
     }
   }
   click(e) {
+    if (e.target.closest('.wire-board')) return;
     if (this.tap?.controls.busy || this.hands?.hold) return;
     const btn = e.target.closest('button');
     if (!btn || btn.disabled || this.hands?.suppress(e)) return;
