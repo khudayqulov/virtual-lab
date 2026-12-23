@@ -1,7 +1,9 @@
 import { tr } from '../core/Experiments.js';
 import { clamp, addStroke } from '../core/Desk.js';
-import { bounded } from '../core/Sandbox.js';
-import { label, name } from '../core/Inventory.js';
+import { bounded, readout, mechanics } from '../core/Sandbox.js';
+import { RoomPour } from './RoomPour.js';
+import { atOutlet } from '../core/WaterTap.js';
+import { label, name, catalog } from '../core/Inventory.js';
 
 export class RoomHands {
   constructor(ui) {
@@ -9,6 +11,7 @@ export class RoomHands {
     this.el = ui.el;
     this.scene = ui.$('.free-scene');
     this.view = ui.view;
+    this.pour = new RoomPour(this);
     this.controller = new AbortController();
     const options = { signal: this.controller.signal };
     for (const type of [
@@ -21,6 +24,24 @@ export class RoomHands {
       this.el.addEventListener(type, (e) => this.event(e), options);
     }
     window.addEventListener('blur', () => this.cancel(), options);
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) this.cancel();
+      },
+      options,
+    );
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') this.cancel();
+      },
+      options,
+    );
+    this.el.addEventListener('wheel', (e) => this.pour.wheel(e, this.hold), {
+      ...options,
+      passive: false,
+    });
   }
   coords(e, ignore) {
     const r = this.scene.getBoundingClientRect();
@@ -28,6 +49,22 @@ export class RoomHands {
       v = (e.clientY - r.top) / r.height;
     if (u < 0 || u > 1 || v < 0 || v > 1) return {};
     const point = this.view.table(u, v);
+    // The moving tag can cover a small receiver on a touch screen. Keep
+    // the stationary labels as grab and drop targets, including their edges.
+    if (ignore) {
+      for (const tag of this.scene.querySelectorAll('[data-item]')) {
+        const id = Number(tag.dataset.item);
+        if (id === ignore || tag.hidden) continue;
+        const box = tag.getBoundingClientRect();
+        if (
+          e.clientX >= box.left - 3 &&
+          e.clientX <= box.right + 3 &&
+          e.clientY >= box.top - 3 &&
+          e.clientY <= box.bottom + 3
+        )
+          return { point, over: id };
+      }
+    }
     let over;
     let closest = Infinity;
     for (const a of this.ui.room.state.items) {
@@ -59,10 +96,15 @@ export class RoomHands {
       }
       if (ui.tap?.flow) ui.tap.stop();
       const a = ui.room.find(id);
+      if (!a && !key) return;
       this.hold = {
         id,
         key: key || a.key,
+        direct: el.tagName === 'CANVAS' && this.direct(a, e),
         pointer: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        sample: key ? ui.room.pickup(key) : null,
         el,
         x: e.clientX,
         y: e.clientY,
@@ -83,6 +125,8 @@ export class RoomHands {
         this.hold = null;
         if (h.el.tagName === 'CANVAS') {
           ui.selected = h.id;
+          if (h.key === 'switch') ui.room.change(h.id, 'toggle');
+          if (h.key === 'lens' && ui.room.find(h.id).target) return ui.magnify(ui.room.find(h.id));
           ui.refresh();
         }
       }
@@ -96,10 +140,23 @@ export class RoomHands {
       this.el.append(this.ghost);
     }
     h.moved = true;
-    const { point, over } = this.coords(e, h.id);
-    const tap = point && ui.tap && !ui.room.docked && ui.tap.controls.hit(e);
-    const target = !tap && ui.room.find(over);
-    const source = ui.room.find(h.id) || { key: h.key, mix: {} };
+    if (h.direct && this.operate(h, e, up)) return;
+    const { point, over } = this.coords(e, h.id || h.sample?.id);
+    const source = ui.room.find(h.id) || h.sample;
+    if (!source) return this.cancel();
+    if (point && h.sample && !h.preview) {
+      h.preview = true;
+      const state = ui.room.state;
+      this.view.sync({ ...state, items: [...state.items, source] }, ui.selected);
+      ui.$('.free-hint').hidden = true;
+    }
+    const target = ui.room.find(over);
+    const tap = !!(point && ui.tap && (!ui.room.docked || atOutlet(source)) && ui.tap.controls.hit(e));
+    if (this.pour.move(e, h, source, target, tap, up)) {
+      h.x = e.clientX;
+      h.y = e.clientY;
+      return;
+    }
     const op = target && ui.room.action(source, target);
     const stir = h.key === 'rod' && op;
     if (h.over !== over) h.progress = 0;
@@ -115,22 +172,43 @@ export class RoomHands {
         : op
           ? op.verb + ' → ' + label(target)
           : name(h.key)) + (stir ? ' · ' + Math.floor(100 * h.progress) + '%' : '');
-    this.view.drag = point ? { ...bounded(point), id: h.id, over, tap } : null;
-    if (!up) {
-      if (!this.frame)
-        this.frame = requestAnimationFrame(() => {
-          this.frame = 0;
-          this.view.draw();
-        });
-      return;
+    if (
+      op &&
+      [
+        'ph',
+        'thermometer',
+        'balance',
+        'voltmeter',
+        'gauge',
+        'timer',
+        'ruler',
+        'monitor',
+        'lens',
+      ].includes(h.key)
+    ) {
+      this.ghost.textContent =
+        label(target) + ' · ' + readout({ ...source, target: target.id }, ui.room.state)[0];
     }
+    this.view.drag = point
+      ? {
+          ...bounded(point),
+          id: source.id,
+          over,
+          tap,
+          turn: clamp((e.clientX - h.startX) * -0.001, -0.18, 0.18),
+        }
+      : null;
+    if (!up) return this.paint();
     this.dragged = true;
     this.cleanup();
     if (!point) {
       ui.refresh();
       return;
     }
-    if (tap) return ui.tap.dock(h.key, h.id);
+    if (tap && !target) {
+      if (atOutlet(source)) return ui.refresh();
+      return ui.tap.dock(h.key, h.id);
+    }
     if (target && !op) {
       ui.refresh(
         tr(
@@ -161,15 +239,84 @@ export class RoomHands {
       ui.refresh();
     }
   }
+  // A name tag always moves the whole item. Pull the plunger, instrument
+  // scale or attached load on the model itself to operate it in place.
+  direct(a, e) {
+    if (!a) return;
+    const spec = catalog[a.key];
+    if (!spec.param || ['stocks', 'vessels'].includes(spec.group) || a.key === 'moisture') return;
+    if (
+      ['spring', 'pendulum'].includes(a.key) &&
+      mechanics(a, this.ui.room.state.items) &&
+      this.view.models
+    )
+      return 'motion';
+    const box = this.scene.getBoundingClientRect();
+    const [, base] = this.view.project([a.x, 0, a.z]);
+    return e.clientY < box.top + (box.height * base) / 100 - 9 ? 'adjust' : null;
+  }
+  operate(h, e, up) {
+    const dx = e.clientX - h.startX,
+      dy = e.clientY - h.startY;
+    const ui = this.ui,
+      view = this.view;
+    const source = ui.room.find(h.id);
+    const spec = catalog[h.key].param;
+    const motion = h.direct === 'motion';
+    if (!h.operating && !motion && Math.abs(dx) > Math.abs(dy) * 0.72) {
+      h.direct = null;
+      return false;
+    }
+    h.operating = true;
+    const px = clamp(this.scene.clientHeight * 0.35, 90, 160);
+    const stroke = clamp((h.key === 'pendulum' ? dx : dy) / (px * 0.48), -1, 1);
+    const value = clamp(
+      Math.round((source.value - ((spec.max - spec.min) * dy) / px) / spec.step) * spec.step,
+      spec.min,
+      spec.max,
+    );
+    if (up) {
+      this.dragged = true;
+      this.cleanup();
+      ui.selected = h.id;
+      if (!motion && value !== source.value) ui.room.change(h.id, 'set', value);
+      ui.refresh();
+      if (motion && Math.abs(stroke) > 0.04) ui.motion(ui.$('[data-cmd=motion]'), stroke);
+      return true;
+    }
+    const a = { ...source, value };
+    this.ghost.style.left = clamp(e.clientX, 80, innerWidth - 80) + 'px';
+    this.ghost.style.top = e.clientY + 'px';
+    const description = motion
+      ? tr('Qo‘yib yuboring', 'Отпустите')
+      : readout(a, {
+          ...ui.room.state,
+          items: ui.room.state.items.map((item) => (item === source ? a : item)),
+        }).join(' · ');
+    this.ghost.textContent = description;
+    ui.status(name(h.key) + ' · ' + description);
+    view.grip = { id: h.id, stroke, value };
+    this.paint();
+    return true;
+  }
+  paint() {
+    if (!this.frame)
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        this.view.draw();
+      });
+  }
   suppress(e) {
     return e.detail > 0 && this.dragged;
   }
   cleanup() {
+    this.pour.stop(this.hold);
     this.hold = null;
     this.ghost?.remove();
     this.ghost = null;
     cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.view.grip = null;
     this.view.drag = null;
   }
   cancel() {

@@ -274,7 +274,7 @@ function dilution(r, m) {
     const k = s.motion?.key,
       f = s.motion?.t || 0;
     const transfer = k === 'dispense' ? ease((f - 0.34) * 2) : 0;
-    const diluted = k === 'dilute' ? ease((f - 0.26) * 2) : 0;
+    const diluted = k === 'dilute' ? (s.motion.manual ? f : ease((f - 0.26) * 2)) : 0;
     const q = s.amount + s.prepared * transfer,
       water = s.water + s.measured * diluted;
     const c = clear().lerp(blue(), Math.pow(s.params.stock, 0.54));
@@ -298,7 +298,8 @@ function dilution(r, m) {
     const measure =
       k === 'waterDose' ? (s.motion.tap ? f : ease(f)) * s.params.waterDose : s.measured || 0;
     cylinderGlass.fill((measure / 155) * (1 - diluted), clear());
-    const tilt = k === 'dilute' ? ease(f * 3) * ease((1 - f) * 3) : 0;
+    const tilt =
+      k === 'dilute' ? (s.motion.manual ? s.motion.tilt : ease(f * 3) * ease((1 - f) * 3)) : 0;
     cylinderGlass.g.position.set(2 - 0.12 * tilt, 1.54 * tilt, 0.12 * tilt);
     cylinderGlass.g.rotation.z = tilt * 1.27;
     const liquidStream =
@@ -307,7 +308,7 @@ function dilution(r, m) {
       k === 'waterDose' ? 2 : 0,
       k === 'waterDose' ? 3.8 : 2.07,
       k === 'waterDose' ? 0.1 + (measure / 155) * 1.76 : h,
-      liquidStream,
+      s.motion?.flow === false ? 0 : liquidStream,
       k === 'dispense' ? c : clear(),
     );
     stir(0, !s.desk && k === 'stir' ? f : 0, h);

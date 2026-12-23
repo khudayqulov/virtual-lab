@@ -7,6 +7,7 @@ import { readout, circuit } from '../core/Sandbox.js';
 import { tint, volume } from '../core/Mixture.js';
 import { roomModel } from './RoomModels.js';
 import { specimen } from './Specimens.js';
+import { showPour, clearPour, hideSplash, drawPlanPour } from './HandPour.js';
 import { atOutlet } from '../core/WaterTap.js';
 import { faucet, drawFlatTap } from './Faucet.js';
 
@@ -93,6 +94,7 @@ export class RoomView extends Renderer {
       );
       shade.rotation.x = -Math.PI / 2;
       shade.userData.shadow = true;
+      g.userData.shade = shade;
       this.scene.add(g);
     }
     this.rewire();
@@ -177,16 +179,23 @@ export class RoomView extends Renderer {
         drag?.over ? 0.49 : drag ? (drag.tap ? 0.49 : 0.16) : this.hasTap && atOutlet(a) ? 0.05 : 0,
         drag?.z ?? a.z,
       );
-      g.rotation.z = drag?.over && ['vessels', 'stocks'].includes(catalog[a.key].group) ? -0.59 : 0;
+      g.rotation.z = drag?.turn || 0;
+      g.userData.shade.visible = !drag;
       g.userData.spark?.position.copy(g.position);
       if (g.visible && a.id === (this.drag?.over || this.selected)) {
         this.halo.visible = true;
         this.halo.position.set(g.position.x, 0.032, g.position.z);
       }
+      const grip = this.grip?.id === a.id ? this.grip : null;
+      if (g.userData.plunger) g.userData.plunger.position.y = 0.11 + (grip?.value ?? a.value) * 0.0059;
       const motion = g.userData.motion;
       if (motion) {
-        const f =
-          this.animateId === a.id ? Math.sin((performance.now() * 0.002 * Math.PI) / motion.period) : 0;
+        const f = grip
+          ? grip.stroke
+          : this.animateId === a.id
+            ? this.amplitude *
+              Math.cos(((performance.now() - this.released) * 0.002 * Math.PI) / motion.period)
+            : 0;
         motion.pivot.rotation.z = a.key === 'pendulum' ? f * 0.32 : 0;
         motion.pivot.scale.y = a.key === 'spring' ? 1 + 0.126 * f : 1;
       }
@@ -198,12 +207,19 @@ export class RoomView extends Renderer {
         : null;
       this.faucet(level == null ? level : level + 0.05, this.spread, this.drag?.tap, this.sink);
     }
+    if (this.manual) {
+      hideSplash(this);
+      showPour(this, this.manual);
+    }
     if (this.pouring) this.positionPour();
     if (!this.pouring && !this.drag && !this.animateId && !this.filling && !this.sink)
       this.reflect(this.gl, cam, 0.72);
     if (this.fx.children.length) this.bloom.render();
     else this.gl.render(this.scene, cam);
     this.afterDraw?.();
+  }
+  clearManual() {
+    if (this.manual) clearPour(this, this.manual);
   }
   // Simulation state is already committed. A new gesture can interrupt this
   // visualization without changing the dose or leaving any geometry tilted.
@@ -320,7 +336,14 @@ export class PlanView {
       c.lineTo(...pos(this.state.items.find((a) => a.id === j)));
       c.stroke();
     }
-    for (const a of this.state.items) {
+    for (const original of this.state.items) {
+      if (this.manual?.a.id === original.id) continue;
+      const a =
+        this.grip?.id === original.id
+          ? { ...original, value: this.grip.value }
+          : this.manual?.b?.id === original.id
+            ? this.manual.b
+            : original;
       c.save();
       if (this.sink && atOutlet(a)) {
         const f = this.sink;
@@ -352,6 +375,7 @@ export class PlanView {
         continue;
       }
       c.translate(...pos(this.drag?.id === a.id ? this.drag : a));
+      if (this.drag?.id === a.id) c.rotate(-(this.drag.turn || 0));
       c.fillStyle = '#142130';
       c.strokeStyle = a.id === (this.drag?.over || this.selected) ? '#47e2c5' : '#acc1d1';
       c.lineWidth = 4;
@@ -366,7 +390,8 @@ export class PlanView {
         specimen(art.getContext('2d'), a, this.images);
         c.drawImage(art, -52, -52, 104, 104);
       } else {
-        const n = d.capacity ? volume(a) / d.capacity : d.tint ? 0.8 : 0;
+        const n =
+          a.key === 'piston' ? a.value / 250 : d.capacity ? volume(a) / d.capacity : d.tint ? 0.8 : 0;
         c.fillStyle = d.tint || tint(a);
         c.fillRect(-48, 52 - n * 96, 96, n * 96);
         c.font = 'bold 21px sans-serif';
@@ -376,6 +401,7 @@ export class PlanView {
       }
       c.restore();
     }
+    if (this.manual) drawPlanPour(this, this.manual);
     this.afterDraw?.();
   }
   dispose() {}

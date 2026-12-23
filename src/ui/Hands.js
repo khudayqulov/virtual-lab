@@ -15,7 +15,7 @@ import {
 } from '../core/Desk.js';
 import { icon } from './AppShell.js';
 import { lessonTaps, outlet, atOutlet } from '../core/WaterTap.js';
-import { lessonSink, finishLessonSink } from '../core/Sink.js';
+import { lessonSink, finishLessonSink, sinkFrame } from '../core/Sink.js';
 import { TapControls } from './TapControls.js';
 
 const title = (a) => tr(a.uz, a.ru);
@@ -199,7 +199,7 @@ export class Hands {
         sink: lessonSink(s),
         name: docked ? item : null,
         limit: docked ? s.params[field] : null,
-        amount: full ? s.params[field] : 0,
+        amount: full ? (s.id === 'dilution' ? s.measured : s.params[field]) : 0,
         place: item + tr(' → kran', ' → кран'),
       });
     }
@@ -236,7 +236,7 @@ export class Hands {
     this.tray.inert = this.lab.panel.inert = true;
     return {
       kind: s.id,
-      amount: action === 'drain' ? limit : 0,
+      amount: action === 'drain' ? (s.id === 'dilution' ? s.measured : limit) : 0,
       limit,
       paint: (f) => {
         d.sink = f;
@@ -524,6 +524,24 @@ export class Hands {
       return;
     }
     if (special === 'weight' || special === 'bob') return;
+    const held = this.d.held;
+    if (held?.anchor) {
+      const x = held.anchor.sx - q.sx;
+      if (
+        held.progress > 0 ||
+        (Math.abs(x) < Math.max(36, this.canvas.clientWidth * 0.084) && q.sy < held.anchor.sy + 45)
+      ) {
+        held.tilt = clamp(
+          (held.anchor.sy - q.sy - 6) / Math.max(52, this.canvas.clientHeight * 0.23),
+          0,
+          1,
+        );
+        this.show(held.anchor, tr('↑ Eging · ↓ Tiklang', '↑ Наклоните · ↓ Выпрямите'), held.tilt);
+        return;
+      }
+      this.d.sink = null;
+      this.d.held = null;
+    }
     if (!q.inside) {
       this.d.held = null;
       this.hint.hidden = !!this.keys.length;
@@ -546,7 +564,17 @@ export class Hands {
       h.over = null;
       h.motion = null;
       h.pos = outlet;
-      this.show(q, tr('Kran ostiga qo‘yish', 'Подставить под кран'));
+      if (lessonSink(s, true) === 'drain') {
+        h.action = 'sink';
+        this.pouring(atOutlet(this.d.placed[key]) ? drag.q : q);
+        h.tilt = clamp((h.anchor.sy - q.sy - 6) / Math.max(52, this.canvas.clientHeight * 0.23), 0, 1);
+      }
+      this.show(
+        q,
+        h.anchor
+          ? tr('↑ Eging · ↓ Tiklang', '↑ Наклоните · ↓ Выпрямите')
+          : tr('Kran ostiga qo‘yish', 'Подставить под кран'),
+      );
       this.draw();
       return;
     }
@@ -564,7 +592,7 @@ export class Hands {
       h.since = performance.now();
       h.last = null;
       h.action = action;
-      if (action && pourSpec(s, action)) this.pouring();
+      if (action && (pourSpec(s, action) || action === 'dilute')) this.pouring(q);
     }
     h.over = action ? other : null;
     if (stirring(action)) {
@@ -583,30 +611,60 @@ export class Hands {
         h.progress,
       );
     } else if (action) {
-      this.show(
-        q,
-        freeAction(s, action).label +
-          (pourSpec(s, action) ? tr(' · Tutib turing', ' · Удерживайте') : ''),
-      );
+      this.show(q, freeAction(s, action).label + (h.anchor ? tr(' · ↑ Eging', ' · ↑ Наклоните') : ''));
     } else this.show(q, needsPPE(s) ? tr('Himoyani tanlang', 'Выберите защиту') : title(a));
     this.draw();
   }
-  pouring() {
+  pouring(q) {
     const h = this.d.held,
       s = this.state,
       key = h.action;
+    h.anchor = q;
+    h.tilt = 0;
+    const drain = key === 'sink';
+    const spec = drain ? this.supply.action : key;
+    const limit = drain
+      ? s.id === 'dilution'
+        ? s.measured
+        : s.params[this.supply.field]
+      : key === 'dilute'
+        ? s.measured
+        : s.params[pourSpec(s, key)[0]];
+    let last = performance.now(),
+      prev = 0;
     const pulse = (now) => {
-      if (this.lab.stopped || this.d?.held !== h || h.action !== key || !this.drag) return;
-      const t = clamp((now - h.since - 240) / 1850, 0, 1);
-      if (t > 0) {
-        const { amount } = portion(s, key, t);
-        h.motion = { key, t: Math.min(0.99, t) };
-        h.progress = t;
-        this.tip.textContent = amount + (key === 'sand' ? ' g' : ' mL');
+      if (this.lab.stopped || this.d?.held !== h || !this.drag) return;
+      const rate = clamp((h.tilt - 0.13) / 0.87, 0, 1);
+      const dt = clamp(now - last, 0, 190);
+      last = now;
+      if (h.tilt !== prev || rate > 0) {
+        prev = h.tilt;
+        h.progress = clamp(h.progress + (rate * dt) / 2300, 0, 1);
+        const t = h.progress;
+        let amount =
+          t === 0
+            ? 0
+            : key === 'dilute' || (drain && s.id === 'dilution')
+              ? Math.min(limit, Math.max(1, Math.round(limit * t)))
+              : portion(s, spec, t).amount;
+        if (drain) {
+          const [, min] = pourSpec(s, spec);
+          if (s.id !== 'dilution' && amount > 0 && limit - amount < min) amount = limit;
+          const f = sinkFrame(s.id, 'drain', limit, 0.27 * h.tilt + 0.42 * t);
+          this.d.sink = { ...f, stream: rate > 0 && amount < limit ? f.stream : 0 };
+          this.tap.meter(limit - amount, limit);
+        } else
+          h.motion = { key, t: Math.min(0.999, t), tilt: h.tilt, manual: true, flow: rate > 0 && t < 1 };
+        h.amount = amount;
+        this.tip.textContent =
+          (drain ? tr('Qoldi ', 'Осталось ') : '') +
+          (drain ? limit - amount : amount) +
+          (key === 'sand' ? ' g' : ' ml') +
+          ' · ↑ ↓';
         this.tip.style.setProperty('--mix', t * 100 + '%');
         this.draw();
       }
-      if (t < 1) requestAnimationFrame(pulse);
+      if (h.progress < 1) requestAnimationFrame(pulse);
     };
     requestAnimationFrame(pulse);
   }
@@ -657,8 +715,26 @@ export class Hands {
     if (special === 'membrane' && drag.stretch && freeAction(s, drag.stretch))
       return this.lab.finishStep(drag.stretch);
     if (special === 'membrane') s.params.depth = drag.original.depth;
-    if (special || !key || drag.linked || !q.inside || !h?.pos) return this.redraw();
-    if (key === this.supply?.key && this.tap.hit(e)) return this.take(key, outlet);
+    if (h?.anchor && h.action === 'sink') {
+      put(s, this.getItem(key), outlet);
+      if (h.amount > 0 && lessonSink(s) === 'drain') {
+        const field = this.supply.field;
+        const rest = (s.id === 'dilution' ? s.measured : s.params[field]) - h.amount;
+        if (rest <= 0) finishLessonSink(s, 'drain');
+        else if (s.id === 'dilution') s.measured = rest;
+        else if (s.setParams) s.setParams({ [field]: rest });
+        else s.params[field] = rest;
+      }
+      return this.redraw();
+    }
+    if (h?.anchor && !h.amount) {
+      this.lab.shell.showToast(
+        tr('Quyish uchun idishni yuqoriga surib eging.', 'Для переливания ведите сосуд вверх.'),
+      );
+      return this.redraw();
+    }
+    if (special || !key || drag.linked || (!q.inside && !h?.anchor) || !h?.pos) return this.redraw();
+    if (!h.anchor && key === this.supply?.key && this.tap.hit(e)) return this.take(key, outlet);
     if (h.action) {
       if (!d.placed[key]) put(s, this.getItem(key));
       d.selected = null;
@@ -674,6 +750,15 @@ export class Hands {
         }
         return this.lab.finishStep(h.action);
       }
+      if (h.action === 'dilute' && h.amount > 0 && freeAction(s, 'dilute')) {
+        const rest = s.measured - h.amount;
+        s.measured = h.amount;
+        applyFree(s, 'dilute');
+        s.measured = rest;
+        s.setup.waterDose = rest > 0;
+        s.compute();
+        return this.redraw();
+      }
       if (h.progress > 0 && pourSpec(s, h.action)) {
         const { name, amount } = portion(s, h.action, h.progress);
         if (s.setParams) s.setParams({ [name]: amount });
@@ -688,7 +773,10 @@ export class Hands {
   abortDrag() {
     const a = this.drag;
     this.drag = null;
-    if (this.d) this.d.held = null;
+    if (this.d) {
+      this.d.held = null;
+      if (a) this.d.sink = null;
+    }
     this.tip.hidden = true;
     if (a?.source.hasPointerCapture(a.id)) a.source.releasePointerCapture(a.id);
   }

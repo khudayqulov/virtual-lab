@@ -75,12 +75,12 @@ export class RoomTap {
           )
         : sinkAction(a) === 'drain'
           ? tr(
-              'Suvni rakovinaga to‘kish uchun «To‘kish»ni bosing yoki suring.',
-              'Чтобы слить воду в раковину, нажмите или потяните «Слить».',
+              'Suvni to‘kish uchun idishni ushlab yuqoriga suring. Pastga sursangiz oqim to‘xtaydi.',
+              'Потяните сосуд вверх, чтобы слить воду. Ведите вниз для остановки.',
             )
           : tr(
-              '«Suvni ochish»ni bosing. Kerakli hajmda kranni yoping.',
-              'Нажмите «Открыть воду». Закройте кран при нужном объёме.',
+              'Suv olish uchun kranga teging. Idishni yuvish uchun uni rakovinada aylantiring.',
+              'Коснитесь крана для подачи воды. Для промывки вращайте сосуд в раковине.',
             ),
     );
   }
@@ -210,7 +210,12 @@ export class RoomTap {
             ' · ' +
             Number(volume(a).toFixed(1)) +
             ' ml · ' +
-            tr('Kran yopildi.', 'Кран закрыт.')
+            (sinkAction(a) === 'drain'
+              ? tr(
+                  'Quyish uchun idishni nishon ustiga olib borib yuqoriga suring.',
+                  'Для переливания поднесите сосуд к цели и потяните вверх.',
+                )
+              : tr('Kran yopildi.', 'Кран закрыт.'))
         : undefined,
     );
   }

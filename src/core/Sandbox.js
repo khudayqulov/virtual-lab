@@ -280,6 +280,19 @@ export class Sandbox {
     this.undoStack.push(previous);
     if (this.undoStack.length > 60) this.undoStack.shift();
   }
+  pickup(key) {
+    if (!shelves[this.subject].includes(key)) return;
+    return {
+      id: this.state.next,
+      key,
+      x: 0,
+      z: 0,
+      value: catalog[key].param?.value,
+      temp: 22,
+      mix: {},
+      on: false,
+    };
+  }
   add(key, point) {
     if (!shelves[this.subject].includes(key)) return;
     const p =
@@ -288,15 +301,8 @@ export class Sandbox {
         : this.spot(point);
     if (!p) return;
     this.remember(structuredClone(this.state));
-    const a = {
-      id: this.state.next++,
-      key,
-      ...p,
-      value: catalog[key].param?.value,
-      temp: 22,
-      mix: {},
-      on: false,
-    };
+    const a = Object.assign(this.pickup(key), p);
+    this.state.next++;
     this.state.items.push(a);
     return a;
   }

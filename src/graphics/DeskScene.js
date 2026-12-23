@@ -392,16 +392,20 @@ export class DeskScene {
                       ? 2.23
                       : 2.93;
           const mouth = key === 'sand' ? 0.86 : 1.49;
-          o.rotation.z = 1.41;
+          o.rotation.z = s.motion?.manual ? 0.38 + 1.16 * s.motion.tilt : 1.41;
           o.position.set(
-            goal.x + mouth * 0.986 + (k === 'burette' ? 0.94 : k === 'fill' ? 0.38 : 0),
+            goal.x + mouth * Math.sin(o.rotation.z) + (k === 'burette' ? 0.94 : k === 'fill' ? 0.38 : 0),
             top + 0.17,
             goal.z + 0.11,
           );
           if (k === 'burette' || k === 'waterDose') {
             const h = k === 'burette' ? 0.45 : 1.7;
-            this.pour.visible = true;
-            this.pour.position.set(o.position.x - mouth * 0.986, top + 0.38 - h / 2, o.position.z);
+            this.pour.visible = s.motion?.flow !== false;
+            this.pour.position.set(
+              o.position.x - mouth * Math.sin(o.rotation.z),
+              top + 0.38 - h / 2,
+              o.position.z,
+            );
             this.pour.scale.y = h;
           }
         }

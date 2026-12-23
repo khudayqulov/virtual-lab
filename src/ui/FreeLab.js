@@ -31,8 +31,8 @@ const tips = () => ({
 });
 const info = () => ({
   chem: tr(
-    'Idishni kran ostiga olib boring va suvni oching. To‘lganda kran avtomatik yopiladi. Idishni rakovinaga olib boring. «To‘kish» va «Yuvish» tugmalarini bosing yoki ushlab suring. Aralashmalarni «Chiqindiga» tugmasi bilan ajrating. Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
-    'Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Перенесите сосуд в раковину. Нажмите или потяните «Слить», затем «Промыть». Для смесей выберите «В отходы». Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
+    'Idishni nishon ustiga sudrang. Qo‘yib yubormasdan yuqoriga surib eging, pastga surib tiklang. Sichqoncha g‘ildiragi ham ishlaydi. Idishni kran ostiga olib boring va suvni oching. To‘lganda kran avtomatik yopiladi. Rakovinada idishni yuqoriga surib suvni to‘king. Bo‘sh idishni kran ostida aylantirib yuving. Aralashmalarni «Chiqindiga» tugmasi bilan ajrating. Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
+    'Поднесите сосуд к цели. Не отпуская, ведите вверх для наклона, вниз для остановки. Работает и колесо мыши. Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Потяните сосуд вверх над раковиной, чтобы слить воду. Вращайте пустой сосуд под краном для промывки. Для смесей выберите «В отходы». Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
   ),
   phys: tr(
     'Har ulashda bitta sim qo‘shiladi. Har qurilmada ikki kontakt bor. Ikki qurilmali halqa uchun ularni ikki marta ulang. Batareyalar bir yo‘nalishda ketma-ket ulanadi. Yukni ipga yoki prujinaga osib, davrni o‘lchang.',
@@ -95,6 +95,7 @@ export class FreeLab {
     this.el.onclick = (e) => this.click(e);
     this.el.oninput = (e) => this.input(e);
     this.el.onchange = (e) => {
+      if (this.hands?.hold) return;
       if (e.target.matches('[data-setting]')) {
         this.room.change(this.selected, 'set', Number(e.target.value));
         this.refresh();
@@ -186,8 +187,8 @@ export class FreeLab {
     this.$('.free-status').textContent =
       text ||
       tr(
-        'Buyumni stolga sudrang yoki bosing. Ishlatish uchun uni boshqa buyum ustiga olib boring.',
-        'Перетащите предмет на стол или нажмите на него. Для работы перенесите его на другой предмет.',
+        'Buyum nomidan ushlab suring. Sozlash uchun asbobning yuqori qismini tepaga yoki pastga torting.',
+        'Перемещайте предмет за подпись. Для настройки тяните верхнюю часть прибора вверх или вниз.',
       );
   }
   refresh(message) {
@@ -215,8 +216,8 @@ export class FreeLab {
       message ||
         (this.tap && this.started && !this.room.docked
           ? tr(
-              'Idishni kran ostiga sudrang yoki kran tugmasini bosing.',
-              'Перетащите сосуд под кран или нажмите кнопку крана.',
+              'Idishni boshqa idish yoki rakovina ustiga olib boring. ↑ Eging, ↓ tiklang.',
+              'Поднесите сосуд к другому сосуду или раковине. ↑ Наклоните, ↓ выпрямите.',
             )
           : null),
     );
@@ -231,7 +232,13 @@ export class FreeLab {
       const id = Number(tag.dataset.item),
         a = id === drag?.id ? drag : this.room.find(id);
       if (!a) continue;
-      tag.hidden = !!this.view.sink && a === this.room.docked;
+      tag.hidden = (this.view.sink && id === this.room.docked?.id) || id === this.view.manual?.a.id;
+      const liquid = this.view.manual?.b;
+      if (liquid?.id === id)
+        tag.textContent =
+          liquid.key === 'leaf'
+            ? Math.round(liquid.moisture ?? 50) + '%'
+            : Number(volume(liquid).toFixed(1)) + ' ml';
       const [x, y] = this.view.project([a.x, 0, a.z]);
       tag.style.left = x + '%';
       tag.style.top = y + '%';
@@ -279,7 +286,7 @@ export class FreeLab {
       .join('')}</div>
     ${
       param
-        ? `<label class="free-param">${d.capacity && a.key !== 'pipette' ? tr('Quyish porsiyasi', 'Порция для переливания') : tr(param.uz, param.ru)}<output>${a.value} ${param.unit}</output>
+        ? `<label class="free-param">${d.capacity && a.key !== 'pipette' ? tr('Tugma bilan quyish miqdori', 'Порция по кнопке') : tr(param.uz, param.ru)}<output>${a.value} ${param.unit}</output>
     <input data-setting type="range" min="${param.min}" max="${param.max}" step="${param.step}" value="${a.value}"></label>`
         : ''
     }</div>
@@ -314,8 +321,8 @@ export class FreeLab {
     this.refresh(
       key === 'water'
         ? tr(
-            'Suv shishasini idishga sudrang yoki idishni kran ostiga qo‘ying.',
-            'Перетащите бутылку воды к сосуду или поставьте его под кран.',
+            'Shishani idish ustiga sudrang. Qo‘yib yubormay yuqoriga suring, suv oqa boshlaydi.',
+            'Поднесите бутылку к сосуду. Не отпуская, потяните вверх, чтобы полилась вода.',
           )
         : null,
     );
@@ -349,7 +356,7 @@ export class FreeLab {
     if (a.key === 'lens') this.magnify(a);
   }
   click(e) {
-    if (this.tap?.controls.busy) return;
+    if (this.tap?.controls.busy || this.hands?.hold) return;
     const btn = e.target.closest('button');
     if (!btn || btn.disabled || this.hands?.suppress(e)) return;
     const { cmd, stock, item, pick, use, wire } = btn.dataset;
@@ -380,13 +387,15 @@ export class FreeLab {
     else if (cmd) this.room.change(this.selected, cmd);
     this.refresh();
   }
-  motion(btn) {
+  motion(btn, amplitude = 1) {
     if (this.frame) {
       this.stop();
       this.view.draw();
       btn.innerHTML = icon('play') + tr('Tebratish', 'Запустить колебания');
       return;
     }
+    this.view.released = performance.now();
+    this.view.amplitude = amplitude;
     this.view.animateId = this.selected;
     btn.innerHTML = icon('pause') + tr('To‘xtatish', 'Стоп');
     let last = 0;
@@ -455,12 +464,12 @@ export class FreeLab {
     this.mount();
   }
   dispose() {
+    this.hands?.dispose();
     this.tap?.dispose();
     this.pager?.disconnect();
     this.disposed = true;
     this.ready = false;
     this.stop();
-    this.hands?.dispose();
     this.hands = null;
     this.view?.dispose();
     this.view = null;

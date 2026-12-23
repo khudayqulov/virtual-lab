@@ -301,6 +301,19 @@
   max-width: 90vw;
   z-index: 100;
 }
+.carry-tag.pour-hint {
+  transform: translate(-50%, -50%);
+  background: linear-gradient(to right, #18605d var(--level), #0a2337f2 var(--level));
+  border-color: #64e6ce;
+  border-radius: 11px;
+  color: #efffff;
+  font:
+    600 12px/1.5 Inter,
+    sans-serif;
+  max-width: min(94vw, 280px);
+  padding: 7px 12px;
+  font-variant-numeric: tabular-nums;
+}
 .free-start {
   display: grid;
   place-items: center;

@@ -104,7 +104,7 @@ export function basin(g, chrome, wide) {
 
 // Vertical slices of a cylindrical water body. While the glass tips, its
 // free surface stays level in world space and cannot rise above the lower lip.
-function waterBody(g, r, h) {
+export function waterBody(g, r, h) {
   const n = 48,
     geo = new T.BufferGeometry(),
     triangles = [];
@@ -131,8 +131,9 @@ function waterBody(g, r, h) {
   );
   liquid.frustumCulled = false;
   const radius = r - 0.044;
-  return ({ angle, depth, line }) => {
-    liquid.visible = depth > 0.001 && angle < Math.PI / 2;
+  return ({ angle, depth, line, color }) => {
+    if (color) liquid.material.color.set(color);
+    liquid.visible = depth > 0.001 && Math.abs(angle) < Math.PI / 2;
     if (!liquid.visible) return;
     const slope = Math.tan(angle);
     for (let i = 0; i <= n; i++) {

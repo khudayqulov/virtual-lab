@@ -28,7 +28,17 @@ Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani bosh
 - [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 14 xil buyum bor. Elektr qismlarini bir-biriga sudrab sim ulang. Har qismning ikkita kontakti bor. Ikki qismdan halqa yasash uchun ularni ikki marta ulang. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
 - [Biologiya](https://khudayqulov.github.io/virtual-lab/#/free?subject=bio) javonida 11 xil buyum bor. Yorug‘likni barg va ko‘zga, jismoniy yuklamani yurak va o‘pkaga qo‘llang. Namlik va haroratning bargga ta’sirini solishtiring. Qurbaqa modelida qatlamni tanlang. Lupa bilan tasvirni kattalashtiring.
 
-**Suv krani**. Kimyo laboratoriyasida stakan, menzurka yoki probirkani rakovinaga sudrang. Bo‘sh stol yonidagi **Stakan qo‘yish** tugmasi ham ishlaydi. **Suvni ochish** → kerakli hajmda **Suvni yopish** → **Olish**. Kran idish to‘lganda avtomatik yopiladi. Yana suv qo‘shish uchun yarim to‘lgan idishni kran ostiga qaytaring. **Ortga** suv quyishni bitta amal sifatida bekor qiladi. Javonda **Suv** shishasi ham bor. Uni ishlatishda porsiya idishdagi bo‘sh joyga sig‘ishi kerak.
+### Sichqoncha yoki barmoq bilan boshqarish
+
+1. To‘la idishni yoki javondagi shishani ushlab, ikkinchi idish ustiga olib boring. Nishon nomi va hajm ko‘rinadi.
+2. Qo‘yib yubormasdan yuqoriga surib eging. Egilish va idishdagi suv sathiga qarab oqim o‘zgaradi. Sichqoncha g‘ildiragi bilan ham egish mumkin.
+3. Pastga surib idishni tiklang. Yana egsangiz quyish davom etadi. Qo‘yib yuborsangiz amaldagi hajm saqlanadi. Idish to‘lganda yoki manba bo‘shaganda oqim to‘xtaydi. **Ortga** butun harakatni bekor qiladi.
+4. Bo‘sh pipetkani suyuqlik ustiga olib borib yuqoriga suring. Keyin boshqa idish ustida shu harakat bilan tomizing. Tuz, shakar va qum grammda o‘lchanadi. O‘lchov asbobini mos buyumga yaqinlashtirsangiz natija ko‘rinadi.
+5. Toza suvni rakovina ustida xuddi shu usulda to‘king. Bo‘sh idishni kran ostiga qo‘yib, ushlagan holda aylana chizib chaying.
+
+Fizikada porshenni tepaga yoki pastga suring, kalitga teging, 3D rejimida mayatnik yoki prujinaga ulangan yukni tortib qo‘yib yuboring. Biologiyada suv shishasini barg ustida egib, namlikni o‘zgartiring. Sozlanadigan asbobning yuqori qismini tik yo‘nalishda surish qiymatini o‘zgartiradi. Asbob nomini ushlab butun buyumni ko‘chiring.
+
+**Suv krani**. Kimyo laboratoriyasida stakan, menzurka yoki probirkani rakovinaga sudrang. Bo‘sh stol yonidagi **Stakan qo‘yish** tugmasi ham ishlaydi. **Suvni ochish** → kerakli hajmda **Suvni yopish** → **Olish**. Kran idish to‘lganda avtomatik yopiladi. Yana suv qo‘shish uchun yarim to‘lgan idishni kran ostiga qaytaring. **Ortga** suv quyishni bitta amal sifatida bekor qiladi. Javonda **Suv** shishasi ham bor. Paneldagi tugma bilan quysangiz, tanlangan porsiya idishdagi bo‘sh joyga sig‘ishi kerak.
 
 **Rakovina**. Stoldagi idishni kran tagiga sudrang yoki **Rakovinaga** tugmasini bosing. Kranni yoping. **To‘kish** → **Yuvish** → **Olish**. Tugmalarni bosish yoki ushlab surish mumkin. Yuvishda idishga ozroq suv quyiladi, idish chayiladi va suv to‘kiladi. Idishni olmasdan ham yana suv to‘ldirish mumkin. Filtr o‘rnatilgan bo‘lsa, avval uni olib tashlang. Faqat toza suv rakovinaga oqadi. Aralashmalar uchun **Chiqindiga** amalini tanlang.
 
@@ -53,7 +63,7 @@ Bosh sahifa → fanni tanlang → tajribani oching → rejimni tanlang → **Taj
 Erkin tajribani bevosita boshlaganda stol bo‘sh bo‘ladi. Asboblar panelidan kerakli buyumni sichqoncha yoki barmoq bilan stolga sudrang. Bir marta bosish uni bo‘sh joyga qo‘yadi. Buyumni yana ushlab suring. Asbobning stol ustidagi joyini almashtirish uning tarkibini saqlaydi. Yo‘riqnomadan erkin rejimga o‘tganda jihozlar va o‘lchovlar qoladi.
 
 - Asbobni mos idish yoki model ustiga olib boring. Amal nomi chiqqanda qo‘yib yuboring. Asboblarni paneldan tanlab ham ishlatish mumkin.
-- Porsiya ko‘rsatkichi bor amallarda idish ustida ushlab tursangiz miqdor oshadi. Kerakli qiymatda qo‘yib yuboring. Tez qo‘yib yuborish belgilangan porsiyani to‘liq oladi.
+- Porsiya ko‘rsatkichi bor amallarda asbobni idish ustida ushlab, yuqoriga suring. Mashqdagi o‘lchov qadamiga mos miqdor ko‘rinadi. Kerakli qiymatda qo‘yib yuboring. Suyultirish mashqida silindrdagi suvning faqat bir qismini ishlatishingiz mumkin.
 - Aralashtirish uchun tayoqcha bilan idish ichida aylana chizing. Ko‘rsatkich 100% ga yetganda qo‘yib yuboring. Har bir tajriba o‘z asboblari va moddalariga ega.
 - Shtativdagi mayatnik sharchasini chetga tortib qo‘yib yuboring. Prujinadagi yukni stolga tortib yeching. Elektr zanjirini uzgach, simni tortib ajrating.
 - Sensorli ekran yoki sichqonchada sudrash imkoni bo‘lmasa, asboblarni bosib joylashtiring va boshqaruv panelidagi amallardan foydalaning.

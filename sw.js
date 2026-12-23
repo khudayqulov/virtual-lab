@@ -1,5 +1,5 @@
 const prefix = 'virtual-lab-' + self.registration.scope + '-';
-const version = prefix + 'cc04ec26a571';
+const version = prefix + '362f7f9d55ce';
 const files = [
   "./",
   "./assets/atlas.png",
@@ -30,6 +30,7 @@ const files = [
   "./src/core/Desk.js",
   "./src/core/Experiments.js",
   "./src/core/FreeMode.js",
+  "./src/core/HandPour.js",
   "./src/core/Inventory.js",
   "./src/core/Mixture.js",
   "./src/core/PDFGenerator.js",
@@ -44,6 +45,7 @@ const files = [
   "./src/graphics/Faucet.js",
   "./src/graphics/FlatDesk.js",
   "./src/graphics/Glassware.js",
+  "./src/graphics/HandPour.js",
   "./src/graphics/Physics.js",
   "./src/graphics/Pupil.js",
   "./src/graphics/Renderer.js",
@@ -69,6 +71,7 @@ const files = [
   "./src/ui/PDFModal.js",
   "./src/ui/QuizModal.js",
   "./src/ui/RoomHands.js",
+  "./src/ui/RoomPour.js",
   "./src/ui/RoomTap.js",
   "./src/ui/SinkControl.js",
   "./src/ui/TapControls.js",

@@ -65,12 +65,21 @@ export function roomModel(g, m, a, state, images) {
         [0.018, h - 0.23],
       ]);
     }
-    const solids = sediment(a),
-      total = Object.values(solids).reduce((v, n) => v + n, 0);
-    if (total > 1e-6) {
-      const height = Math.min(0.55, 0.05 + total * 0.018);
-      cylinder(g, solids.sand ? solid(0xc39153) : ivory, r - 0.043, height, 0, 0.084 + height / 2, 0);
-    }
+    let layer;
+    g.userData.solids = (item) => {
+      const solids = sediment(item);
+      const total = solids.sand + solids.salt + solids.sugar;
+      if (total <= 1e-6) {
+        if (layer) layer.visible = false;
+        return;
+      }
+      layer ??= cylinder(g, solid(0xf4f4e9), r - 0.043, 1);
+      layer.visible = true;
+      layer.material.color.setHex(solids.sand ? 0xc39153 : 0xf4f4e9);
+      layer.scale.y = Math.min(0.55, 0.05 + total * 0.018);
+      layer.position.y = 0.084 + layer.scale.y / 2;
+    };
+    g.userData.solids(a);
     g.userData.height = h;
   } else if (d.group === 'stocks' || key === 'moisture') {
     const dry = d.unit === 'g',
@@ -78,7 +87,10 @@ export function roomModel(g, m, a, state, images) {
     const b = vessel(g, m, 0, 0.407, h, d.formula?.split(' ')[0] || 'H₂O');
     const color = d.tint || '#6fc8ff';
     if (dry) cylinder(g, solid(color), 0.368, 0.51, 0, 0.34, 0);
-    else b.fill(0.73, new T.Color(color));
+    else {
+      g.userData.stockFill = (f) => b.fill(f, new T.Color(color));
+      g.userData.stockFill(0.73);
+    }
     const cap = mount(g, new T.Group());
     g.userData.cap = cap;
     cylinder(cap, ink, 0.427, 0.13, 0, h + 0.07, 0);
@@ -161,11 +173,12 @@ export function roomModel(g, m, a, state, images) {
   } else if (key === 'piston') {
     const barrel = vessel(g, m, 0, 0.47, 1.75, 'ml');
     barrel.fill(0, new T.Color());
-    const h = 0.11 + a.value * 0.0059;
-    cylinder(g, steel, 0.43, 0.115, 0, h, 0);
-    ring(g, ink, 0.419, 0.039, 0, h, 0);
-    cylinder(g, steel, 0.075, 0.89, 0, h + 0.44, 0);
-    cylinder(g, ink, 0.32, 0.08, 0, h + 0.9, 0);
+    const plunger = mount(g, new T.Group());
+    g.userData.plunger = plunger;
+    cylinder(plunger, steel, 0.43, 0.115);
+    ring(plunger, ink, 0.419, 0.039);
+    cylinder(plunger, steel, 0.075, 0.89, 0, 0.44, 0);
+    cylinder(plunger, ink, 0.32, 0.08, 0, 0.9, 0);
   } else if (d.group === 'models') {
     base();
     const slide = mount(g, new T.Group(), 0, 0.78, 0);

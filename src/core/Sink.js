@@ -8,9 +8,19 @@ export function sinkAction(item) {
   return item.mix.water > 0 ? 'drain' : 'wash';
 }
 
-export function lessonSink(s) {
+export function lessonSink(s, held = false) {
   const spec = lessonTaps[s.id];
-  if (!spec || !s.free || !s.protected || !atOutlet(s.desk?.placed[spec.key]) || s.broke || s.expired)
+  if (
+    !spec ||
+    !s.free ||
+    !s.protected ||
+    !(
+      atOutlet(s.desk?.placed[spec.key]) ||
+      (held && s.desk?.held?.key === spec.key && atOutlet(s.desk.held.pos))
+    ) ||
+    s.broke ||
+    s.expired
+  )
     return;
   if (s.id === 'filtration' && (s.setup.sand || s.setup.decant)) return;
   if (s.id === 'sodium-water' && (s.phase !== 'idle' || s.drops || s.took || s.params.lid)) return;
@@ -44,7 +54,7 @@ const smooth = (t) => {
 
 // Mean water depth over the circular base for a level surface in a tilted
 // cylinder. At high angles the dry part of the base must be excluded.
-function meanDepth(line, rise) {
+export function meanDepth(line, rise) {
   if (line >= rise) return line;
   if (line <= -rise) return 0;
   const c = line / rise;
@@ -52,7 +62,7 @@ function meanDepth(line, rise) {
   const area = Math.acos(-c) + c * edge;
   return (line * area + (2 * rise * edge ** 3) / 3) / Math.PI;
 }
-function spillAngle(depth, radius, height) {
+export function spillAngle(depth, radius, height) {
   if (depth <= 0) return Math.PI / 2;
   if (depth >= height / 2) return Math.atan2(height - depth, radius);
   let lo = 0,
@@ -65,7 +75,7 @@ function spillAngle(depth, radius, height) {
   }
   return (lo + hi) / 2;
 }
-function surface(depth, rise) {
+export function surface(depth, rise) {
   if (depth >= rise) return depth;
   let lo = -rise,
     hi = depth;
