@@ -8,6 +8,7 @@ import { Sandbox, readout, mechanics } from '../core/Sandbox.js';
 import { volume } from '../core/Mixture.js';
 import { RoomView, PlanView } from '../graphics/RoomView.js';
 import { loadAtlas, specimen } from '../graphics/Specimens.js';
+import { vesselForTap } from '../core/WaterTap.js';
 import { RoomTap } from './RoomTap.js';
 import { RoomHands } from './RoomHands.js';
 
@@ -30,8 +31,8 @@ const tips = () => ({
 });
 const info = () => ({
   chem: tr(
-    'Idishni kran ostiga olib boring va suvni oching. To‘lganda kran avtomatik yopiladi. Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
-    'Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
+    'Idishni kran ostiga olib boring va suvni oching. To‘lganda kran avtomatik yopiladi. Idishni rakovinaga olib boring. «To‘kish» va «Yuvish» tugmalarini bosing yoki ushlab suring. Aralashmalarni «Chiqindiga» tugmasi bilan ajrating. Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
+    'Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Перенесите сосуд в раковину. Нажмите или потяните «Слить», затем «Промыть». Для смесей выберите «В отходы». Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
   ),
   phys: tr(
     'Har ulashda bitta sim qo‘shiladi. Har qurilmada ikki kontakt bor. Ikki qurilmali halqa uchun ularni ikki marta ulang. Batareyalar bir yo‘nalishda ketma-ket ulanadi. Yukni ipga yoki prujinaga osib, davrni o‘lchang.',
@@ -230,6 +231,7 @@ export class FreeLab {
       const id = Number(tag.dataset.item),
         a = id === drag?.id ? drag : this.room.find(id);
       if (!a) continue;
+      tag.hidden = !!this.view.sink && a === this.room.docked;
       const [x, y] = this.view.project([a.x, 0, a.z]);
       tag.style.left = x + '%';
       tag.style.top = y + '%';
@@ -288,7 +290,13 @@ export class FreeLab {
     ${links.join('') || `<p>${tr('Mos buyumlar', 'Совместимы')} · ${related.map(name).join(', ')}</p>`}
     ${connections}
     ${attached ? control('disconnect', 'x', tr('Ajratish', 'Отсоединить')) : ''}
-    ${d.capacity ? control('empty', 'droplets', tr('Bo‘shatish', 'Опустошить')) : ''}
+    ${
+      a.key === 'pipette'
+        ? control('empty', 'droplets', tr('Bo‘shatish', 'Опустошить'))
+        : this.tap && vesselForTap(a.key) && !this.room.docked
+          ? control('dock', 'droplets', tr('Rakovinaga', 'К раковине'))
+          : ''
+    }
     </div>
     <div class="trial-tools">${control('save', 'notebook-pen', tr('Natijani yozish', 'Записать'))}${control('remove', 'rotate-ccw', tr('Javonga qaytarish', 'На полку'))}</div>
    </div>`;
@@ -341,6 +349,7 @@ export class FreeLab {
     if (a.key === 'lens') this.magnify(a);
   }
   click(e) {
+    if (this.tap?.controls.busy) return;
     const btn = e.target.closest('button');
     if (!btn || btn.disabled || this.hands?.suppress(e)) return;
     const { cmd, stock, item, pick, use, wire } = btn.dataset;
@@ -355,6 +364,7 @@ export class FreeLab {
       return;
     }
     if (!this.started) return;
+    if (cmd === 'dock') return this.tap.dock(this.room.find(this.selected).key, this.selected);
     if (stock) return this.add(stock);
     if (item || pick) {
       this.selected = Number(item || pick);

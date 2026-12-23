@@ -15,6 +15,7 @@ import {
 } from '../core/Desk.js';
 import { icon } from './AppShell.js';
 import { lessonTaps, outlet, atOutlet } from '../core/WaterTap.js';
+import { lessonSink, finishLessonSink } from '../core/Sink.js';
 import { TapControls } from './TapControls.js';
 
 const title = (a) => tr(a.uz, a.ru);
@@ -116,6 +117,7 @@ export class Hands {
         this.stage,
         () => this.valve(),
         () => this.take(this.supply.key, this.getItem(this.supply.key)),
+        (action) => this.sink(action),
       );
     this.canvas = lab.canvas;
     this.hint = $('.desk-hint');
@@ -194,6 +196,7 @@ export class Hands {
         disabled: noTouch(s) && !open,
         full: docked && full,
         metered: true,
+        sink: lessonSink(s),
         name: docked ? item : null,
         limit: docked ? s.params[field] : null,
         amount: full ? s.params[field] : 0,
@@ -224,6 +227,37 @@ export class Hands {
       this.tray.innerHTML = `<div class="desk-heading"><strong>${icon('layout-grid', 16)}${tr('Asboblar', 'Оснащение')}</strong><span role="status">${help}</span></div><div class="rack">${d.kit.map((a) => `<button data-item="${a.key}" title="${title(a)}" class="${d.placed[a.key] ? 'on-table' : ''}" aria-pressed="${d.selected === a.key}" ${noTouch(s) ? 'disabled' : ''}>${icon(a.icon, 21)}<span>${title(a)}</span></button>`).join('')}</div>`;
     }
     this.locate();
+  }
+  sink(action) {
+    const s = this.state,
+      d = this.d;
+    if (!d || this.drag || noTouch(s) || lessonSink(s) !== action) return;
+    const limit = s.params[this.supply.field];
+    this.tray.inert = this.lab.panel.inert = true;
+    return {
+      kind: s.id,
+      amount: action === 'drain' ? limit : 0,
+      limit,
+      paint: (f) => {
+        d.sink = f;
+        this.view.draw();
+      },
+      finish: (done) => {
+        d.sink = null;
+        this.tray.inert = this.lab.panel.inert = false;
+        if (s !== this.state || this.lab.stopped) return;
+        if (done && finishLessonSink(s, action))
+          this.lab.shell.showToast(
+            action === 'wash'
+              ? tr(
+                  'Idish yuvildi. Yana suv solishingiz mumkin.',
+                  'Сосуд промыт. Можно снова набрать воду.',
+                )
+              : tr('Suv to‘kildi. Endi idishni yuving.', 'Вода слита. Теперь промойте сосуд.'),
+          );
+        this.redraw();
+      },
+    };
   }
   valve() {
     if (!this.d || this.drag || !this.state.free) return;
@@ -416,7 +450,8 @@ export class Hands {
     el.style.setProperty('--mix', 100 * (fill || 0) + '%');
   }
   down(e) {
-    if (!this.d || this.drag || !e.isPrimary || e.button !== 0 || noTouch(this.state)) return;
+    if (!this.d || this.tap?.busy || this.drag || !e.isPrimary || e.button !== 0 || noTouch(this.state))
+      return;
     const btn = e.target.closest('[data-item]'),
       q = this.coords(e);
     if (!btn && this.tap?.hit(e) && !atOutlet(this.d.placed[this.supply.key])) {
@@ -670,6 +705,7 @@ export class Hands {
     if (this.d) this.redraw();
   }
   dispose() {
+    this.tap?.sink.cancel();
     this.abortDrag();
     this.abort.abort();
     cancelAnimationFrame(this.drawId);

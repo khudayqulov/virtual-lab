@@ -2,7 +2,7 @@ import * as T from '../../lib/three.js';
 import { part, box, cylinder, mesh, mount, path, print, ring, solid } from './Glassware.js';
 import { vessel } from './Benches.js';
 import { faucet } from './Faucet.js';
-import { lessonTaps } from '../core/WaterTap.js';
+import { lessonTaps, atOutlet } from '../core/WaterTap.js';
 import { assembly, position, stirring, clamp } from '../core/Desk.js';
 
 const base = {
@@ -276,7 +276,7 @@ export class DeskScene {
           : this.id === 'filtration'
             ? 0.084 + (filled / 250) * 1.32
             : 0.125 + filled * 0.00392;
-      this.faucet(filled == null ? null : level, 1, held?.tap);
+      this.faucet(filled == null ? null : level + 0.05, 1, held?.tap, d.sink);
     }
     const cup = pos('cup'),
       dest = pos('receiver');
@@ -317,6 +317,14 @@ export class DeskScene {
       }
       if (key === 'forceps' && ['take', 'drop', 'lift'].includes(k))
         align(o, k === 'take' ? pos('tray') : cup, k === 'take' ? -1.61 : 0, k === 'take' ? 1.25 : 0);
+      if (
+        this.faucet &&
+        (key === 'mixture' ? 'cup' : key) === lessonTaps[this.id].key &&
+        atOutlet(pos(lessonTaps[this.id].key))
+      ) {
+        if (d.sink) o.visible = false;
+        else o.position.y += 0.05;
+      }
       if (key === 'blade' && k === 'cut') align(o, pos('tray'), -1.61, 1.25);
       if (
         (key === 'indicator' && k === 'indicator') ||
@@ -418,7 +426,7 @@ export class DeskScene {
     const target = held?.over || held?.key || d.selected;
     const selected = d.kit.find((a) => a.key === target);
     const spot = pos(target);
-    this.halo.visible = !!(selected && spot && !s.motion);
+    this.halo.visible = !!(selected && spot && !s.motion && !d.sink);
     if (this.halo.visible) {
       this.halo.position.set(spot.x, 0.032, spot.z);
       this.halo.scale.setScalar(Math.max(0.49, selected.r + 0.15));

@@ -1,3 +1,4 @@
+import { sinkAction } from './Sink.js';
 import { outlet, atOutlet, vesselForTap, clearOfTap } from './WaterTap.js';
 import { catalog, shelves, name, label } from './Inventory.js';
 import { tr } from './Experiments.js';
@@ -385,8 +386,19 @@ export class Sandbox {
         if (a.key !== 'switch') return;
         a.on = !a.on;
         break;
+      case 'drain':
+      case 'wash':
+      case 'waste':
       case 'empty':
-        if (!catalog[a.key].capacity) return;
+        if (command === 'empty') {
+          if (a.key !== 'pipette') return;
+        } else if (sinkAction(a) !== command || (command !== 'waste' && this.docked !== a)) return;
+        if (command === 'waste') {
+          this.state.waste ??= {};
+          for (const [key, n] of Object.entries(a.mix))
+            this.state.waste[key] = (this.state.waste[key] || 0) + n;
+        }
+        a.care = command === 'wash' ? 'washed' : 'drained';
         a.mix = {};
         a.stirred = false;
         a.temp = 22;

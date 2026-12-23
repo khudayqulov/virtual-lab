@@ -192,6 +192,7 @@ export class Laboratory {
     if (matchMedia('(max-width:760px)').matches) this.$('.stage').scrollIntoView({ block: 'start' });
   }
   reset(trial = false) {
+    this.hands.tap?.sink.cancel();
     this.hands.abortDrag();
     this.$('.viewer').classList.remove('wide');
     const last = this.state;

@@ -43,7 +43,7 @@ export class RoomHands {
     return { point, over };
   }
   event(e) {
-    if (!this.ui.started || !e.isPrimary) return;
+    if (!this.ui.started || !e.isPrimary || this.ui.tap?.controls.busy) return;
     const ui = this.ui;
     if (e.type === 'pointerdown') {
       if (this.hold || e.button !== 0) return;

@@ -1,8 +1,9 @@
 import * as T from '../../lib/three.js';
 import { mesh, mount, box, cylinder, ring, path, solid } from './Glassware.js';
+import { basin, sinkGlass } from './Sink.js';
 import { outlet } from '../core/WaterTap.js';
 
-// Chrome gooseneck, aerator, lever and a recessed drain marking the drop target.
+// Shared faucet and sink for free practice and the open chemistry bench.
 export function faucet(parent, m, height = 2.16) {
   const g = mount(parent, new T.Group(), outlet.x, 0, outlet.z);
   const chrome = m.steel.clone();
@@ -11,16 +12,10 @@ export function faucet(parent, m, height = 2.16) {
   chrome.metalness = 0.76;
   const black = solid(0x102533),
     blue = solid(0x0299cd, 0.19);
-  const r = height > 3 ? 1.12 : 0.68;
-  cylinder(g, black, r + 0.035, 0.019, 0, 0.012, 0);
-  cylinder(g, chrome, r, 0.013, 0, 0.024, 0);
-  cylinder(g, black, r - 0.071, 0.012, 0, 0.034, 0);
-  for (let i = -3; i <= 3; i++) {
-    const z = i * 0.132 * r;
-    const width = Math.sqrt((r - 0.12) ** 2 - z * z);
-    box(g, chrome, width * 2, 0.012, 0.048, 0.005, 0, 0.047, z);
-  }
-  const rim = ring(g, new T.MeshBasicMaterial({ color: 0x4ad9ff }), r + 0.007, 0.021, 0, 0.038, 0);
+  chrome.onBeforeCompile = m.steel.onBeforeCompile;
+  const r = height > 3 ? 1.43 : 1.03;
+  const updateBasin = basin(g, chrome, height > 3);
+  const updateGlass = sinkGlass(g, m);
   const post = mount(g, new T.Group(), -r - 0.125, 0, -r * 0.64);
   cylinder(post, black, 0.314, 0.058, 0, 0.035, 0);
   cylinder(post, chrome, 0.3, 0.09, 0, 0.103, 0);
@@ -62,12 +57,14 @@ export function faucet(parent, m, height = 2.16) {
     0.012,
   );
   const splash = Array.from({ length: 7 }, () => mesh(g, new T.SphereGeometry(0.018, 8, 6), water));
-  return (level, spread = 1, aimed = false) => {
+  return (level, spread = 1, aimed = false, frame = null) => {
+    updateBasin(frame, aimed);
+    updateGlass(frame);
+    if (frame) level = frame.jet ? frame.depth + 0.13 : null;
     g.position.x = outlet.x * spread;
     const open = level != null;
     flow.visible = ripple.visible = open;
     lever.rotation.z = open ? -1.04 : -0.18;
-    rim.material.color.set(aimed || open ? 0x48ffe3 : 0x52caff);
     const t = performance.now() / 1000;
     for (const [i, drop] of splash.entries()) {
       drop.visible = open;
@@ -89,27 +86,52 @@ export function faucet(parent, m, height = 2.16) {
   };
 }
 
-export function drawFlatTap(ctx, project, open, aimed) {
+export function drawFlatTap(ctx, project, open, aimed, frame) {
   const [u, v] = project([outlet.x, 0, outlet.z]);
   ctx.save();
   ctx.translate(u * 11, v * 6.8);
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = aimed ? '#43ffca' : '#53ceee';
+  const glaze = ctx.createLinearGradient(0, -100, 0, 60);
+  glaze.addColorStop(0, '#6c8793');
+  glaze.addColorStop(0.55, '#c0d7e0');
+  glaze.addColorStop(1, '#8296ab');
+  ctx.fillStyle = glaze;
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = aimed ? '#43ffca' : '#eff8ff';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 74, 40, 0, 0, 2 * Math.PI);
+  ctx.roundRect(-129, -95, 258, 162, 35);
+  ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#3d5264';
+  ctx.beginPath();
+  ctx.arc(-32, 26, 21, 0, 2 * Math.PI);
+  ctx.fill();
+  for (let i = 0; i < 7; i++) {
+    ctx.fillStyle = '#0f293c';
+    ctx.beginPath();
+    ctx.arc(-32 + 13 * Math.cos(i * 0.9), 26 + 13 * Math.sin(i * 0.9), 3, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  if (frame?.stream) {
+    ctx.strokeStyle = '#67d8ff';
+    ctx.lineWidth = 10 * frame.stream;
+    ctx.beginPath();
+    ctx.moveTo(frame.lipX * 85, -frame.lipY * 83);
+    ctx.lineTo(-32, 26);
+    ctx.stroke();
+  }
+  if (frame) open = frame.jet;
   ctx.strokeStyle = '#c6dce5';
   ctx.lineWidth = 19;
   ctx.beginPath();
-  ctx.moveTo(-80, -17);
-  ctx.lineTo(-80, -123);
-  ctx.bezierCurveTo(-80, -194, 0, -194, 0, -139);
+  ctx.moveTo(-114, -64);
+  ctx.lineTo(-114, -123);
+  ctx.bezierCurveTo(-114, -226, 0, -226, 0, -157);
   ctx.stroke();
   ctx.fillStyle = '#229ede';
-  ctx.fillRect(-100, -87, 43, 21);
+  ctx.fillRect(-134, -115, 43, 21);
   if (open) {
     ctx.fillStyle = '#84dbff';
-    ctx.fillRect(-6, -139, 12, 100);
+    ctx.fillRect(-6, -157, 12, 135);
   }
   ctx.restore();
 }

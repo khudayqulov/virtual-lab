@@ -1,17 +1,18 @@
 import { tr } from '../core/Experiments.js';
 import { outlet } from '../core/WaterTap.js';
 import { icon } from './AppShell.js';
+import { SinkControl } from './SinkControl.js';
 
-// The same two controls work on touch screens, with a mouse or with a keyboard.
 export class TapControls {
-  constructor(stage, action, remove) {
+  constructor(stage, action, remove, beginSink) {
     this.stage = stage;
     this.pin = document.createElement('button');
     this.pin.className = 'tap-pin';
     this.bar = document.createElement('div');
     this.bar.className = 'tap-panel';
     this.bar.innerHTML = `<div class="tap-name">${icon('droplets', 18)}<strong></strong><output></output></div>
-    <button class="tap-action"></button><button class="tap-remove"></button>`;
+    <button class="tap-action"></button><button class="sink-action" hidden></button><button class="tap-remove"></button>`;
+    this.sink = new SinkControl(this, beginSink);
     this.bar.hidden = this.pin.hidden = true;
     stage.append(this.pin);
     stage.after(this.bar);
@@ -28,10 +29,16 @@ export class TapControls {
       remove();
     };
   }
+  get busy() {
+    return !!this.sink.job;
+  }
   hide() {
+    this.sink.cancel();
     this.pin.hidden = this.bar.hidden = true;
   }
-  render({ name, amount, limit, docked, open, disabled, full, metered, place }) {
+  render({ name, amount, limit, docked, open, disabled, full, metered, place, sink }) {
+    if (this.busy) return;
+    this.sink.render(docked && (open && sink === 'wash' ? 'drain' : sink), disabled || open);
     this.pin.hidden = this.bar.hidden = false;
     const tap = tr('Kran', 'Кран');
     const text = open
@@ -50,8 +57,8 @@ export class TapControls {
     this.button.dataset.flow = open ? 'on' : docked ? 'off' : 'place';
     this.button.disabled = this.pin.disabled = !!disabled || !!full;
     this.bar.querySelector('strong').textContent = name || tap;
-    this.remove.hidden = !docked || open;
-    this.remove.disabled = !!disabled;
+    this.remove.hidden = !docked;
+    this.remove.disabled = !!disabled || !!open;
     this.remove.textContent = tr('Olish', 'Убрать');
     this.meter(amount, limit);
   }
@@ -83,7 +90,7 @@ export class TapControls {
       return true;
     const dx = e.clientX - box.left - (box.width * this.u) / 100,
       dy = ((e.clientY - box.top) / box.height) * 100;
-    const width = Math.max(25, box.height * 0.155);
-    return dx >= -width * 1.25 && dx < width && dy >= this.top - 4 && dy <= this.bottom + 6;
+    const width = Math.max(25, box.height * 0.173);
+    return dx >= -width * 1.25 && dx < width && dy >= this.top - 4 && dy <= this.bottom + 10;
   }
 }

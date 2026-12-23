@@ -80,10 +80,12 @@ export function transfer(from, to, amount) {
     from.mix[key] -= delta;
     if (from.mix[key] < 1e-8) delete from.mix[key];
   }
+  to.care = 'used';
   const next = mass(to);
   to.temp = (to.temp * old + from.temp * (next - old)) / next;
   if (!old) to.stirred = from.stirred;
   if (!nonempty(from)) {
+    from.care = 'drained';
     from.temp = 22;
     from.stirred = false;
   }
@@ -99,6 +101,7 @@ export function chemistry(a, b) {
         if (unit === 'ml' && volume(b) + a.value > catalog[b.key].capacity + 1e-7) return full();
         if (unit === 'g' && b.filtered) return tr('Avval filtrni oling.', 'Снимите фильтр.');
         if (unit === 'g' && mass(b) - volume(b) + a.value > catalog[b.key].capacity) return full();
+        b.care = 'used';
         const prev = mass(b);
         b.temp = (prev * b.temp + a.value * 22) / (prev + a.value);
         b.mix[a.key] = (b.mix[a.key] || 0) + a.value;
@@ -167,6 +170,8 @@ export function composition(a) {
         d.unit,
     );
   }
+  if (a.care === 'drained' && a.key !== 'pipette') rows.push(tr('Yuvilmagan', 'Не промыто'));
+  if (a.care === 'washed') rows.push(tr('Yuvilgan', 'Промыто'));
   if (a.filtered) rows.push(tr('Filtr o‘rnatilgan', 'Фильтр установлен'));
   if (a.stirred) rows.push(tr('Aralashtirildi', 'Перемешано'));
   const residue = Object.values(sediment(a)).reduce((x, y) => x + y, 0);

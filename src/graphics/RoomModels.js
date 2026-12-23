@@ -1,3 +1,4 @@
+import { dimensions } from '../core/Sink.js';
 import * as T from '../../lib/three.js';
 import { box, mesh, mount, cylinder, path, ring, solid, print, lathe } from './Glassware.js';
 import { loose } from './DeskScene.js';
@@ -50,12 +51,7 @@ export function roomModel(g, m, a, state, images) {
     gold = solid(0xe2a441);
   const base = () => box(g, ink, 1.14, 0.18, 0.91, 0.055, 0, 0.1, 0);
   if (d.capacity) {
-    const [r, h] = {
-      cup: [0.53, 1.23],
-      cylinder: [0.33, 1.78],
-      tube: [0.23, 1.18],
-      pipette: [0.145, 1.4],
-    }[key];
+    const [r, h] = dimensions[key] || [0.145, 1.4];
     const pot = vessel(g, m, 0, r, h, d.capacity + ' ml');
     g.userData.fill = (amount, color) => pot.fill(amount / d.capacity, new T.Color(color));
     g.userData.fill(volume(a), tint(a));

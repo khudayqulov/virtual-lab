@@ -2,6 +2,7 @@ import { tr } from '../core/Experiments.js';
 import { catalog, label } from '../core/Inventory.js';
 import { volume } from '../core/Mixture.js';
 import { outlet, vesselForTap } from '../core/WaterTap.js';
+import { sinkAction } from '../core/Sink.js';
 import { TapControls } from './TapControls.js';
 
 export class RoomTap {
@@ -12,6 +13,7 @@ export class RoomTap {
       ui.$('.free-scene'),
       () => this.press(),
       () => this.remove(),
+      (action) => this.sink(action),
     );
     this.onHide = () => {
       if (document.hidden && this.flow) this.finish();
@@ -20,9 +22,8 @@ export class RoomTap {
   }
   candidate() {
     const selected = this.room.find(this.ui.selected);
-    if (selected && vesselForTap(selected.key) && volume(selected) < catalog[selected.key].capacity)
-      return selected;
-    return this.room.state.items.find((a) => vesselForTap(a.key) && volume(a) < catalog[a.key].capacity);
+    if (selected && vesselForTap(selected.key)) return selected;
+    return this.room.state.items.find((a) => vesselForTap(a.key));
   }
   render() {
     if (!this.ui.started || !this.ui.ready) {
@@ -35,6 +36,7 @@ export class RoomTap {
     const limit = docked ? catalog[docked.key].capacity : null;
     this.controls.render({
       docked,
+      sink: sinkAction(docked),
       open: !!this.flow,
       amount,
       limit,
@@ -60,13 +62,92 @@ export class RoomTap {
     }
     if (id) this.room.dock(id);
     else this.room.add(key, outlet);
-    ui.selected = this.room.docked?.id;
+    const a = this.room.docked;
+    if (!a) return ui.refresh(tr('Stolda joy bo‘shating.', 'Освободите место на столе.'));
+    ui.selected = a.id;
+    if (a.filtered)
+      return ui.refresh(tr('Yuvishdan oldin filtrni oling.', 'Снимите фильтр перед промывкой.'));
     ui.refresh(
-      tr(
-        '«Suvni ochish»ni bosing. Kerakli hajmda kranni yoping.',
-        'Нажмите «Открыть воду». Закройте кран при нужном объёме.',
-      ),
+      sinkAction(a) === 'waste'
+        ? tr(
+            'Aralashmani alohida chiqindi idishiga quying.',
+            'Слейте смесь в специальную ёмкость для отходов.',
+          )
+        : sinkAction(a) === 'drain'
+          ? tr(
+              'Suvni rakovinaga to‘kish uchun «To‘kish»ni bosing yoki suring.',
+              'Чтобы слить воду в раковину, нажмите или потяните «Слить».',
+            )
+          : tr(
+              '«Suvni ochish»ni bosing. Kerakli hajmda kranni yoping.',
+              'Нажмите «Открыть воду». Закройте кран при нужном объёме.',
+            ),
     );
+  }
+  waterMeter(a) {
+    const values = this.ui.$('.bench-values');
+    const water = document.createElement('span');
+    const plain = sinkAction(a) !== 'waste';
+    if (plain) values.replaceChildren(values.firstElementChild, water);
+    return (amount) => {
+      values.firstElementChild.textContent = this.controls.out.textContent;
+      if (plain) water.textContent = tr('Suv', 'Вода') + ' · ' + Number(amount.toFixed(1)) + ' ml';
+    };
+  }
+  sink(action) {
+    const ui = this.ui,
+      a = this.room.docked;
+    if (!ui.started || !ui.ready || ui.hands?.hold || this.flow || !a || sinkAction(a) !== action)
+      return;
+    ui.selected = a.id;
+    if (action === 'waste') {
+      this.room.change(a.id, action);
+      ui.refresh(
+        tr(
+          'Aralashma chiqindi idishiga quyildi. Endi idishni yuving.',
+          'Смесь слита в ёмкость для отходов. Промойте сосуд.',
+        ),
+      );
+      return;
+    }
+    const wash = action === 'wash';
+    ui.refresh(
+      wash
+        ? tr('Idish toza suv bilan chayilyapti…', 'Промываем сосуд чистой водой…')
+        : tr('Suv rakovinaga oqyapti…', 'Вода стекает в раковину…'),
+    );
+    const panels = ['.free-inspect', '.free-shelf', '.bench-bar', '.object-tags'].map((sel) =>
+      ui.$(sel),
+    );
+    for (const p of panels) p.inert = true;
+    const showVolume = this.waterMeter(a);
+    return {
+      kind: a.key,
+      amount: volume(a),
+      limit: catalog[a.key].capacity,
+      paint: (frame) => {
+        showVolume(frame.amount);
+        ui.view.sink = frame;
+        ui.view.draw();
+      },
+      finish: (done) => {
+        for (const p of panels) p.inert = false;
+        ui.view.sink = null;
+        if (!done || this.room.docked !== a) return ui.refresh();
+        this.room.change(a.id, action);
+        ui.refresh(
+          wash
+            ? tr(
+                'Idish yuvildi. Yana suv soling yoki idishni oling.',
+                'Сосуд промыт. Налейте воду или заберите сосуд.',
+              )
+            : tr(
+                'Suv to‘kildi. Idishni chayish uchun «Yuvish»ni bosing.',
+                'Вода слита. Нажмите «Промыть».',
+              ),
+        );
+      },
+    };
   }
   remove() {
     if (!this.room.undock()) {
@@ -93,7 +174,7 @@ export class RoomTap {
     this.flow = flow;
     this.render();
     const capacity = catalog[a.key].capacity;
-    const values = this.ui.$('.bench-values');
+    const showVolume = this.waterMeter(a);
     let last = performance.now(),
       carry = 0;
     // One tick is capped so an inactive tab or a slow GPU never causes a sudden flood.
@@ -106,7 +187,7 @@ export class RoomTap {
         carry -= ml;
         if (!flow.advance(ml)) return this.finish();
         this.controls.meter(volume(a), capacity);
-        values.firstElementChild.textContent = this.controls.out.textContent;
+        showVolume(volume(a));
         this.ui.view.draw();
       }
       this.frame = requestAnimationFrame(tick);
@@ -134,6 +215,7 @@ export class RoomTap {
     );
   }
   dispose() {
+    this.controls.sink.cancel();
     this.stop();
     document.removeEventListener('visibilitychange', this.onHide);
   }

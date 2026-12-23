@@ -7,6 +7,7 @@ import { readout, circuit } from '../core/Sandbox.js';
 import { tint, volume } from '../core/Mixture.js';
 import { roomModel } from './RoomModels.js';
 import { specimen } from './Specimens.js';
+import { atOutlet } from '../core/WaterTap.js';
 import { faucet, drawFlatTap } from './Faucet.js';
 
 function release(g, shared) {
@@ -167,9 +168,13 @@ export class RoomView extends Renderer {
       if (!g) continue;
       const drag = this.drag?.id === a.id ? this.drag : null;
       g.visible = !(a.key === 'weight' && a.target) || !!drag;
+      if (this.sink && atOutlet(a)) {
+        g.visible = false;
+        continue;
+      }
       g.position.set(
         (drag?.x ?? a.x) * this.spread,
-        drag?.over ? 0.49 : drag ? 0.16 : 0,
+        drag?.over ? 0.49 : drag ? (drag.tap ? 0.49 : 0.16) : this.hasTap && atOutlet(a) ? 0.05 : 0,
         drag?.z ?? a.z,
       );
       g.rotation.z = drag?.over && ['vessels', 'stocks'].includes(catalog[a.key].group) ? -0.59 : 0;
@@ -191,10 +196,10 @@ export class RoomView extends Renderer {
       const level = vessel
         ? this.models.get(vessel.id)?.userData.fill(volume(vessel), tint(vessel))
         : null;
-      this.faucet(level, this.spread, this.drag?.tap);
+      this.faucet(level == null ? level : level + 0.05, this.spread, this.drag?.tap, this.sink);
     }
     if (this.pouring) this.positionPour();
-    if (!this.pouring && !this.drag && !this.animateId && !this.filling)
+    if (!this.pouring && !this.drag && !this.animateId && !this.filling && !this.sink)
       this.reflect(this.gl, cam, 0.72);
     if (this.fx.children.length) this.bloom.render();
     else this.gl.render(this.scene, cam);
@@ -302,7 +307,7 @@ export class PlanView {
     const c = this.ctx;
     c.fillStyle = '#263540';
     c.fillRect(0, 0, 1100, 680);
-    if (this.hasTap) drawFlatTap(c, this.project, !!this.filling, this.drag?.tap);
+    if (this.hasTap) drawFlatTap(c, this.project, !!this.filling, this.drag?.tap, this.sink);
     const pos = (a) => {
       const [x, y] = this.project([a.x, 0.55, a.z]);
       return [x * 11, y * 6.8];
@@ -317,6 +322,35 @@ export class PlanView {
     }
     for (const a of this.state.items) {
       c.save();
+      if (this.sink && atOutlet(a)) {
+        const f = this.sink;
+        const [u, v] = this.project([a.x, 0, a.z]);
+        const w = f.r * 85,
+          h = f.h * 83;
+        c.translate(u * 11 + f.x * 85, v * 6.8 - f.y * 83);
+        c.rotate(-f.angle);
+        c.strokeStyle = '#fbffff';
+        c.lineWidth = 5;
+        if (f.depth > 0.001) {
+          c.save();
+          c.beginPath();
+          c.rect(-w, 0, 2 * w, -h);
+          c.clip();
+          c.translate(0, -f.line * 83);
+          c.rotate(f.angle);
+          c.fillStyle = '#229fe590';
+          c.fillRect(-450, 0, 900, 450);
+          c.restore();
+        }
+        c.beginPath();
+        c.moveTo(-w, -h);
+        c.lineTo(-w, 0);
+        c.lineTo(w, 0);
+        c.lineTo(w, -h);
+        c.stroke();
+        c.restore();
+        continue;
+      }
       c.translate(...pos(this.drag?.id === a.id ? this.drag : a));
       c.fillStyle = '#142130';
       c.strokeStyle = a.id === (this.drag?.over || this.selected) ? '#47e2c5' : '#acc1d1';

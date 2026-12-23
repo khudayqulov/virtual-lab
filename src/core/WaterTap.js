@@ -2,7 +2,7 @@
 export const outlet = Object.freeze({ x: -2.94, z: 0.65 });
 export const atOutlet = (p) => p?.x === outlet.x && p.z === outlet.z;
 export const vesselForTap = (key) => ['cup', 'tube', 'cylinder'].includes(key);
-export const clearOfTap = (p, r = 0.47) => Math.hypot(p.x - outlet.x, p.z - outlet.z) >= 0.72 + r;
+export const clearOfTap = (p, r = 0.47) => Math.hypot(p.x - outlet.x, p.z - outlet.z) >= 1.01 + r;
 
 // Only lessons with an existing water step accept water from the bench supply.
 export const lessonTaps = {
