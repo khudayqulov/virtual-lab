@@ -1,6 +1,9 @@
 import { tr } from '../core/Experiments.js';
 import { clamp, addStroke } from '../core/Desk.js';
 import { bounded, readout, mechanics } from '../core/Sandbox.js';
+import { device } from '../core/Wiring.js';
+import { InstrumentView } from './InstrumentView.js';
+import { WireBoard } from './WireBoard.js';
 import { RoomPour } from './RoomPour.js';
 import { atOutlet } from '../core/WaterTap.js';
 import { label, name, catalog } from '../core/Inventory.js';
@@ -12,6 +15,8 @@ export class RoomHands {
     this.scene = ui.$('.free-scene');
     this.view = ui.view;
     this.pour = new RoomPour(this);
+    if (ui.subject === 'phys') this.board = new WireBoard(this);
+    if (ui.subject !== 'chem') this.instrument = new InstrumentView(this);
     this.controller = new AbortController();
     const options = { signal: this.controller.signal };
     for (const type of [
@@ -79,9 +84,21 @@ export class RoomHands {
     over ??= this.view.hit(u, v, ignore);
     return { point, over };
   }
+  scrollStock(e, h) {
+    if (!this.overShelf(e) || Math.abs(e.clientY - h.startY) < 20) return;
+    const grid = this.ui.$('.stock-grid');
+    grid.scrollTop += h.startY - e.clientY;
+  }
+  overShelf(e) {
+    const box = this.ui.$('.free-shelf').getBoundingClientRect();
+    return (
+      e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+    );
+  }
   event(e) {
     if (!this.ui.started || !e.isPrimary || this.ui.tap?.controls.busy) return;
     const ui = this.ui;
+    if (this.board?.event(e)) return;
     if (e.type === 'pointerdown') {
       if (this.hold || e.button !== 0) return;
       this.dragged = false;
@@ -126,7 +143,7 @@ export class RoomHands {
         if (h.el.tagName === 'CANVAS') {
           ui.selected = h.id;
           if (h.key === 'switch') ui.room.change(h.id, 'toggle');
-          if (h.key === 'lens' && ui.room.find(h.id).target) return ui.magnify(ui.room.find(h.id));
+
           ui.refresh();
         }
       }
@@ -157,7 +174,8 @@ export class RoomHands {
       h.y = e.clientY;
       return;
     }
-    const op = target && ui.room.action(source, target);
+    const pair = device(source) && device(target);
+    const op = target && !pair && ui.room.action(source, target);
     const stir = h.key === 'rod' && op;
     if (h.over !== over) h.progress = 0;
     else if (stir) addStroke(h, e.clientX - h.x, e.clientY - h.y, this.scene.clientWidth * 0.04);
@@ -189,6 +207,18 @@ export class RoomHands {
       this.ghost.textContent =
         label(target) + ' · ' + readout({ ...source, target: target.id }, ui.room.state)[0];
     }
+    if (ui.subject === 'bio' && op && !up) {
+      this.ghost.hidden = true;
+      ui.status(
+        label(source) +
+          ' → ' +
+          label(target) +
+          ' · ' +
+          (h.key === 'lens'
+            ? tr('Lupani namuna ustida suring.', 'Двигайте лупу над образцом.')
+            : tr('Biriktirish uchun qo‘yib yuboring.', 'Отпустите для подключения.')),
+      );
+    } else this.ghost.hidden = false;
     this.view.drag = point
       ? {
           ...bounded(point),
@@ -202,12 +232,20 @@ export class RoomHands {
     this.dragged = true;
     this.cleanup();
     if (!point) {
+      if (h.sample) this.scrollStock(e, h);
+      if (h.id && this.overShelf(e) && ui.subject !== 'chem') ui.room.change(h.id, 'remove');
       ui.refresh();
       return;
     }
     if (tap && !target) {
       if (atOutlet(source)) return ui.refresh();
       return ui.tap.dock(h.key, h.id);
+    }
+    if (pair) {
+      if (!h.id) ui.add(h.key, point);
+      return ui.refresh(
+        tr('Simni oling va uchlarini kontaktlarga ulang.', 'Возьмите провод и соедините контакты.'),
+      );
     }
     if (target && !op) {
       ui.refresh(
@@ -227,6 +265,13 @@ export class RoomHands {
       );
       return;
     }
+    if (!h.id && target && ui.subject !== 'chem') {
+      const result = ui.room.putOn(h.key, target.id);
+      if (result.error) return ui.refresh(result.error);
+      ui.selected = result.item.id;
+      ui.showReading(result.item, target);
+      return;
+    }
     if (!h.id) {
       const item = ui.add(h.key, target ? undefined : point);
       if (!item || !target) return;
@@ -244,12 +289,9 @@ export class RoomHands {
   direct(a, e) {
     if (!a) return;
     const spec = catalog[a.key];
+    if (a.key === 'switch') return 'switch';
     if (!spec.param || ['stocks', 'vessels'].includes(spec.group) || a.key === 'moisture') return;
-    if (
-      ['spring', 'pendulum'].includes(a.key) &&
-      mechanics(a, this.ui.room.state.items) &&
-      this.view.models
-    )
+    if (['spring', 'pendulum'].includes(a.key) && mechanics(a, this.ui.room.state.items))
       return 'motion';
     const box = this.scene.getBoundingClientRect();
     const [, base] = this.view.project([a.x, 0, a.z]);
@@ -263,6 +305,7 @@ export class RoomHands {
     const source = ui.room.find(h.id);
     const spec = catalog[h.key].param;
     const motion = h.direct === 'motion';
+    const lever = h.direct === 'switch';
     if (!h.operating && !motion && Math.abs(dx) > Math.abs(dy) * 0.72) {
       h.direct = null;
       return false;
@@ -270,16 +313,22 @@ export class RoomHands {
     h.operating = true;
     const px = clamp(this.scene.clientHeight * 0.35, 90, 160);
     const stroke = clamp((h.key === 'pendulum' ? dx : dy) / (px * 0.48), -1, 1);
-    const value = clamp(
-      Math.round((source.value - ((spec.max - spec.min) * dy) / px) / spec.step) * spec.step,
-      spec.min,
-      spec.max,
-    );
+    const value = motion
+      ? source.value
+      : lever
+        ? dy > 0
+        : clamp(
+            Math.round((source.value - ((spec.max - spec.min) * dy) / px) / spec.step) * spec.step,
+            spec.min,
+            spec.max,
+          );
     if (up) {
       this.dragged = true;
       this.cleanup();
       ui.selected = h.id;
-      if (!motion && value !== source.value) ui.room.change(h.id, 'set', value);
+      if (lever) {
+        if (value !== !!source.on) ui.room.change(h.id, 'toggle');
+      } else if (!motion && value !== source.value) ui.room.change(h.id, 'set', value);
       ui.refresh();
       if (motion && Math.abs(stroke) > 0.04) ui.motion(ui.$('[data-cmd=motion]'), stroke);
       return true;
@@ -287,12 +336,16 @@ export class RoomHands {
     const a = { ...source, value };
     this.ghost.style.left = clamp(e.clientX, 80, innerWidth - 80) + 'px';
     this.ghost.style.top = e.clientY + 'px';
-    const description = motion
-      ? tr('Qo‘yib yuboring', 'Отпустите')
-      : readout(a, {
-          ...ui.room.state,
-          items: ui.room.state.items.map((item) => (item === source ? a : item)),
-        }).join(' · ');
+    const description = lever
+      ? value
+        ? tr('Kalit yopiq', 'Ключ замкнут')
+        : tr('Kalit ochiq', 'Ключ разомкнут')
+      : motion
+        ? tr('Qo‘yib yuboring', 'Отпустите')
+        : readout(a, {
+            ...ui.room.state,
+            items: ui.room.state.items.map((item) => (item === source ? a : item)),
+          }).join(' · ');
     this.ghost.textContent = description;
     ui.status(name(h.key) + ' · ' + description);
     view.grip = { id: h.id, stroke, value };
@@ -320,12 +373,18 @@ export class RoomHands {
     this.view.drag = null;
   }
   cancel() {
+    if (this.board?.armed) {
+      this.board.armed = null;
+      this.board.draw();
+      this.ui.status(this.ui.guide());
+    }
     if (!this.hold) return;
     this.cleanup();
     this.ui.refresh();
   }
   dispose() {
     this.cleanup();
+    this.instrument?.hide();
     this.controller.abort();
   }
 }

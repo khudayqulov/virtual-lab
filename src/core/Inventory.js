@@ -80,6 +80,7 @@ electric(
   'circle-dot',
   setting('Qarshilik', 'Сопротивление', 'Ω', 2, 40, 12),
 );
+electric('wire', 'Sim', 'Провод', 'cable');
 electric(
   'resistor',
   'Rezistor',

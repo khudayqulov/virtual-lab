@@ -1,5 +1,5 @@
 const prefix = 'virtual-lab-' + self.registration.scope + '-';
-const version = prefix + '362f7f9d55ce';
+const version = prefix + '8e96d2ebcaca';
 const files = [
   "./",
   "./assets/atlas.png",
@@ -38,6 +38,7 @@ const files = [
   "./src/core/Sink.js",
   "./src/core/Storage.js",
   "./src/core/WaterTap.js",
+  "./src/core/Wiring.js",
   "./src/core/Workshop.js",
   "./src/graphics/Anatomy.js",
   "./src/graphics/Benches.js",
@@ -67,6 +68,7 @@ const files = [
   "./src/ui/Hands.js",
   "./src/ui/Home.js",
   "./src/ui/InfoPanel.js",
+  "./src/ui/InstrumentView.js",
   "./src/ui/Laboratory.js",
   "./src/ui/PDFModal.js",
   "./src/ui/QuizModal.js",
@@ -75,7 +77,8 @@ const files = [
   "./src/ui/RoomTap.js",
   "./src/ui/SinkControl.js",
   "./src/ui/TapControls.js",
-  "./src/ui/TeacherPanel.js"
+  "./src/ui/TeacherPanel.js",
+  "./src/ui/WireBoard.js"
 ];
 
 self.addEventListener('install', event => {

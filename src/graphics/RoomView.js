@@ -1,15 +1,32 @@
 import * as T from '../../lib/three.js';
 import { Renderer } from './Renderer.js';
 import { materials, addStudio, SelectiveBloom } from './Studio.js';
-import { mesh, path, ring, print, solid, cylinder } from './Glassware.js';
+import { mesh, ring, print, solid, cylinder } from './Glassware.js';
 import { catalog } from '../core/Inventory.js';
-import { readout, circuit } from '../core/Sandbox.js';
+import { readout, circuit, mechanics } from '../core/Sandbox.js';
 import { tint, volume } from '../core/Mixture.js';
 import { roomModel } from './RoomModels.js';
 import { specimen } from './Specimens.js';
 import { showPour, clearPour, hideSplash, drawPlanPour } from './HandPour.js';
 import { atOutlet } from '../core/WaterTap.js';
 import { faucet, drawFlatTap } from './Faucet.js';
+
+function observed(view, a) {
+  if (view.manual?.b?.id === a.id) return view.manual.b;
+  const { grip } = view;
+  if (!grip) return a;
+  if (grip.id === a.id)
+    return a.key === 'switch' ? { ...a, on: grip.value } : { ...a, value: grip.value };
+  const tool = view.state.items.find((i) => i.id === grip.id && i.target === a.id);
+  if (tool && catalog[tool.key].group === 'factors') return { ...a, [tool.key]: grip.value };
+  return a;
+}
+function swing(view, a, period) {
+  if (view.grip?.id === a.id) return view.grip.stroke;
+  if (view.animateId !== a.id) return 0;
+  const seconds = (performance.now() - view.released) / 1000;
+  return view.amplitude * Math.exp(-0.034 * seconds) * Math.cos((seconds * 2 * Math.PI) / period);
+}
 
 function release(g, shared) {
   g.removeFromParent();
@@ -97,7 +114,6 @@ export class RoomView extends Renderer {
       g.userData.shade = shade;
       this.scene.add(g);
     }
-    this.rewire();
     this.draw();
   }
   drop(g) {
@@ -107,30 +123,6 @@ export class RoomView extends Renderer {
       if (o.userData.shadow) o.material.map = null;
     });
     release(g, this.shared);
-  }
-  rewire() {
-    if (this.links) release(this.links, this.shared);
-    this.links = new T.Group();
-    this.scene.add(this.links);
-    const used = new Set();
-    const end = (id) => {
-      const a = this.state.items.find((i) => i.id === id);
-      const s = used.has(id) ? -1 : 1;
-      used.add(id);
-      return [a.x * (this.spread || 1) + s * 0.41, 0.33, a.z + 0.28];
-    };
-    this.state.edges.forEach(([i, j], k) => {
-      const a = end(i),
-        b = end(j);
-      const offset = k % 2 ? -0.85 : 0.78;
-      path(this.links, solid(k % 2 ? 0x223443 : 0xd84437), 0.036, [
-        a,
-        [a[0], 0.113, a[2] + 0.29],
-        [(a[0] + b[0]) / 2, 0.064, (a[2] + b[2]) / 2 + offset],
-        [b[0], 0.113, b[2] + 0.29],
-        b,
-      ]);
-    });
   }
   project([x, y, z]) {
     return super.project([x * (this.spread || 1), y, z]);
@@ -159,10 +151,7 @@ export class RoomView extends Renderer {
     cam.lookAt(0, 0.72, 0);
     cam.zoom = Math.min(1.19, cam.aspect * 0.72);
     const spread = Math.min(2.05, Math.max(1, cam.aspect / 1.64));
-    if (this.spread !== spread) {
-      this.spread = spread;
-      this.rewire();
-    }
+    this.spread = spread;
     cam.updateProjectionMatrix();
     this.halo.visible = false;
     for (const a of this.state.items) {
@@ -187,15 +176,31 @@ export class RoomView extends Renderer {
         this.halo.position.set(g.position.x, 0.032, g.position.z);
       }
       const grip = this.grip?.id === a.id ? this.grip : null;
+      if (g.userData.regulator)
+        g.userData.regulator.position.x = ((grip?.value ?? a.value) / 100 - 0.5) * 0.64;
+      if (g.userData.lever) g.userData.lever.rotation.z = (grip?.value ?? a.on) ? 0 : 0.64;
       if (g.userData.plunger) g.userData.plunger.position.y = 0.11 + (grip?.value ?? a.value) * 0.0059;
+      const map = g.userData.sampleMap;
+      if (map) {
+        const model = observed(this, a);
+        const key = JSON.stringify([
+          model.value,
+          model.light,
+          model.moisture,
+          model.exercise,
+          model.climate,
+        ]);
+        if (g.userData.reading !== key) {
+          if (g.userData.reading || model !== a) {
+            specimen(map.image.getContext('2d'), model, this.images);
+            map.needsUpdate = true;
+          }
+          g.userData.reading = key;
+        }
+      }
       const motion = g.userData.motion;
       if (motion) {
-        const f = grip
-          ? grip.stroke
-          : this.animateId === a.id
-            ? this.amplitude *
-              Math.cos(((performance.now() - this.released) * 0.002 * Math.PI) / motion.period)
-            : 0;
+        const f = swing(this, a, motion.period);
         motion.pivot.rotation.z = a.key === 'pendulum' ? f * 0.32 : 0;
         motion.pivot.scale.y = a.key === 'spring' ? 1 + 0.126 * f : 1;
       }
@@ -300,6 +305,8 @@ export class PlanView {
     this.ctx = this.canvas.getContext('2d');
     this.canvas.width = 1100;
     this.canvas.height = 680;
+    this.observer = new ResizeObserver(() => this.afterDraw?.());
+    this.observer.observe(this.canvas);
   }
   sync(state, id) {
     this.drag = null;
@@ -316,7 +323,11 @@ export class PlanView {
   hit(x, y, ignore) {
     return this.state.items.find((a) => {
       const [u, v] = this.project([a.x, 0.5, a.z]);
-      return a.id !== ignore && Math.hypot((u - x * 100) * 1.6, v - y * 100) < 10;
+      return (
+        !(a.key === 'weight' && a.target) &&
+        a.id !== ignore &&
+        Math.hypot((u - x * 100) * 1.6, v - y * 100) < 10
+      );
     })?.id;
   }
   draw() {
@@ -328,22 +339,10 @@ export class PlanView {
       const [x, y] = this.project([a.x, 0.55, a.z]);
       return [x * 11, y * 6.8];
     };
-    for (const [i, j] of this.state.edges) {
-      c.strokeStyle = '#f68064';
-      c.lineWidth = 6;
-      c.beginPath();
-      c.moveTo(...pos(this.state.items.find((a) => a.id === i)));
-      c.lineTo(...pos(this.state.items.find((a) => a.id === j)));
-      c.stroke();
-    }
     for (const original of this.state.items) {
       if (this.manual?.a.id === original.id) continue;
-      const a =
-        this.grip?.id === original.id
-          ? { ...original, value: this.grip.value }
-          : this.manual?.b?.id === original.id
-            ? this.manual.b
-            : original;
+      if (original.key === 'weight' && original.target && this.drag?.id !== original.id) continue;
+      const a = observed(this, original);
       c.save();
       if (this.sink && atOutlet(a)) {
         const f = this.sink;
@@ -384,7 +383,61 @@ export class PlanView {
       c.fill();
       c.stroke();
       const d = catalog[a.key];
-      if (d.group === 'models') {
+      if (d.group === 'circuit') {
+        const power = circuit(a, this.state);
+        c.strokeStyle = '#cee6fb';
+        c.fillStyle = '#cef0ff';
+        c.lineWidth = 7;
+        if (a.key === 'lamp') {
+          if (power.current) {
+            c.shadowBlur = 38;
+            c.shadowColor = '#ffb735';
+            c.fillStyle = '#ffdf79';
+          }
+          c.beginPath();
+          c.arc(0, -19, 32, 0, Math.PI * 2);
+          if (power.current) c.fill();
+          c.stroke();
+          c.fillRect(-16, 17, 32, 10);
+        } else if (a.key === 'switch') {
+          c.strokeStyle = '#ffb54e';
+          c.beginPath();
+          c.moveTo(-35, 0);
+          c.lineTo(35, a.on ? 0 : -39);
+          c.stroke();
+          c.fillRect(-41, -6, 12, 14);
+          c.fillRect(29, -6, 12, 14);
+        } else {
+          c.font = 'bold 31px monospace';
+          c.textAlign = 'center';
+          const unit = a.key === 'ammeter' ? readout(a, this.state)[1] : a.value + ' ' + d.param.unit;
+          c.fillText(unit, 0, -16, 105);
+        }
+      } else if (['pendulum', 'spring'].includes(a.key)) {
+        const load = mechanics(a, this.state.items);
+        const f = load ? swing(this, a, load.period) : 0;
+        c.strokeStyle = '#91d8ed';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(-43, -49);
+        c.lineTo(43, -49);
+        c.moveTo(0, -49);
+        const spring = a.key === 'spring';
+        const length = spring
+          ? 43 + Math.min(30, (load?.length || 0) * 1.4) + f * 15
+          : 31 + a.value * 0.39;
+        const x = spring ? 0 : Math.sin(f * 0.46) * length,
+          y = -49 + length * (spring ? 1 : Math.cos(f * 0.46));
+        if (spring) for (let i = 1; i < 13; i++) c.lineTo(i % 2 ? 11 : -11, -49 + (i * length) / 13);
+        c.lineTo(x, y);
+        c.stroke();
+        if (load) {
+          c.fillStyle = '#ffbc63';
+          c.beginPath();
+          c.arc(x, y + 10, 14, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (d.group === 'models') {
         const art = document.createElement('canvas');
         art.width = art.height = 200;
         specimen(art.getContext('2d'), a, this.images);
@@ -404,5 +457,7 @@ export class PlanView {
     if (this.manual) drawPlanPour(this, this.manual);
     this.afterDraw?.();
   }
-  dispose() {}
+  dispose() {
+    this.observer?.disconnect();
+  }
 }

@@ -25,7 +25,7 @@ Python 3 va WebGL 2 ishlaydigan brauzer kerak. Server ES modullar va lokal resur
 Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani boshlash**. Katalogdan ham kirish mumkin. Tayyor tajribani tanlash yoki unga baho olish shart emas.
 
 - [Kimyo](https://khudayqulov.github.io/virtual-lab/#/free?subject=chem) javonida 20 xil buyum bor. Bir nechta idish oling, miqdorni sozlang, moddani idish ustiga sudrang. Suyuqlikni pipetka bilan tortib oling yoki idishlar orasida quying. Tayoqcha bilan aralashtiring. Filtrni qabul qiluvchi idishga o‘rnating. Filtr bilan quyishda erimagan qoldiq boshlang‘ich idish hisobida qoladi.
-- [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 14 xil buyum bor. Elektr qismlarini bir-biriga sudrab sim ulang. Har qismning ikkita kontakti bor. Ikki qismdan halqa yasash uchun ularni ikki marta ulang. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
+- [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 15 xil buyum bor. **Sim** ikki mustaqil uchga ega. Batareya va lampochkani joylashtirib, ikkita sim bilan to‘liq halqa hosil qiling. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
 - [Biologiya](https://khudayqulov.github.io/virtual-lab/#/free?subject=bio) javonida 11 xil buyum bor. Yorug‘likni barg va ko‘zga, jismoniy yuklamani yurak va o‘pkaga qo‘llang. Namlik va haroratning bargga ta’sirini solishtiring. Qurbaqa modelida qatlamni tanlang. Lupa bilan tasvirni kattalashtiring.
 
 ### Sichqoncha yoki barmoq bilan boshqarish
@@ -36,7 +36,22 @@ Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani bosh
 4. Bo‘sh pipetkani suyuqlik ustiga olib borib yuqoriga suring. Keyin boshqa idish ustida shu harakat bilan tomizing. Tuz, shakar va qum grammda o‘lchanadi. O‘lchov asbobini mos buyumga yaqinlashtirsangiz natija ko‘rinadi.
 5. Toza suvni rakovina ustida xuddi shu usulda to‘king. Bo‘sh idishni kran ostiga qo‘yib, ushlagan holda aylana chizib chaying.
 
-Fizikada porshenni tepaga yoki pastga suring, kalitga teging, 3D rejimida mayatnik yoki prujinaga ulangan yukni tortib qo‘yib yuboring. Biologiyada suv shishasini barg ustida egib, namlikni o‘zgartiring. Sozlanadigan asbobning yuqori qismini tik yo‘nalishda surish qiymatini o‘zgartiradi. Asbob nomini ushlab butun buyumni ko‘chiring.
+**Elektr zanjiri**
+
+1. Batareya va lampochkani bir-biridan sal uzoqroqqa qo‘ying. Simni stolga olib chiqing. Bir uchini batareyaning **+** kontaktiga, ikkinchisini lampochkaning bo‘sh kontaktiga torting.
+2. Ikkinchi sim bilan lampochkaning qolgan kontaktini batareyaning **−** kontaktiga ulang. 6 V va 12 Ω da tok 0,5 A bo‘ladi. Bo‘sh kontaktdan boshqasiga bevosita tortib ham yangi sim olish mumkin.
+3. Kontaktni uzish uchun sim uchini stolga torting. Kalitni zanjirga ketma-ket ulang, dastasini pastga yoki yuqoriga suring. Ampermetrni ketma-ket ulang. Voltmetrni o‘lchanadigan qismga olib boring.
+4. Bitta kontaktga faqat bitta uch ulanadi. Model batareyaning qutblarini hisobga oladi. Qisqa tutashuvda virtual himoya tokni to‘xtatadi. Haqiqiy batareyaning qutblarini o‘zaro tutashtirmang.
+
+**Mexanika va gazlar**
+
+Yukni mayatnik yoki prujina ustiga olib boring. Sekundomerni shtativga olib borib, yukni tortib qo‘yib yuboring. Yukni yechish uchun uning nomidan ushlab bo‘sh joyga torting. Chizg‘ichni shtativga, manometr va termostatni porshenga olib boring. Porshenni yoki termostatni tik yo‘nalishda surib, bosim o‘zgarishini kuzating.
+
+**Biologiya**
+
+Lupani namuna ustida yurgizing. Datchikni yurak yoki o‘pka ustiga olib borib, puls yoki nafas grafigini kuzating. Jismoniy yuklama asbobini modelga biriktirib, asbob yuzasini yuqoriga yoki pastga torting. Xuddi shu usulda yoritgich, iqlim kamerasi, lupa va qurbaqa qatlamlarini sozlang. Suv shishasini barg ustida egib, namlikni o‘zgartiring. Asbobni boshqa modelga ko‘chirsangiz, avvalgi namunaning oxirgi qiymati taqqoslash uchun saqlanadi.
+
+Fizika va biologiyada asbobni nomidan ushlab ko‘chiring yoki javonga qaytaring. Simni qaytarish uchun uchini javonga torting. Klaviatura bilan kontaktni tanlash uchun **Tab**, ulash uchun har bir kontaktda **Enter** ni bosing. Ulangan kontaktda **Enter** ni ikki marta bosish sim uchini chiqaradi.
 
 **Suv krani**. Kimyo laboratoriyasida stakan, menzurka yoki probirkani rakovinaga sudrang. Bo‘sh stol yonidagi **Stakan qo‘yish** tugmasi ham ishlaydi. **Suvni ochish** → kerakli hajmda **Suvni yopish** → **Olish**. Kran idish to‘lganda avtomatik yopiladi. Yana suv qo‘shish uchun yarim to‘lgan idishni kran ostiga qaytaring. **Ortga** suv quyishni bitta amal sifatida bekor qiladi. Javonda **Suv** shishasi ham bor. Paneldagi tugma bilan quysangiz, tanlangan porsiya idishdagi bo‘sh joyga sig‘ishi kerak.
 
@@ -44,7 +59,7 @@ Fizikada porshenni tepaga yoki pastga suring, kalitga teging, 3D rejimida mayatn
 
 Suv ishlatiladigan tayyor mashqlarning erkin rejimida avval himoya vositalarini tanlang. Eritmani suyultirishda silindrni, filtrlash va «Natriy va suv» mashqlarida stakanni kran ostiga qo‘ying. Kran mashq uchun belgilangan hajmda yopiladi. Suvga boshqa modda qo‘shishdan oldin uni to‘kib, idishni chayib, o‘lchovni qayta bajarish mumkin.
 
-Javondan bir buyumning bir nechta nusxasini olish mumkin. Har bir nusxaning raqami, parametrlari va joyi alohida. Telefonda javon ostidagi strelkalar bilan boshqa qatorlarni oching. Sudrash o‘rniga buyumni bosing va stol ostidagi tugma orqali amalni tanlang. **Ortga** oxirgi amalni bekor qiladi. **Tozalash** faqat joriy stolni bo‘shatadi. Boshqa fanga o‘tib qaytganda stol sahifa qayta yuklanguncha saqlanadi.
+Javondan bir buyumning bir nechta nusxasini olish mumkin. Har bir nusxaning raqami, parametrlari va joyi alohida. Telefonda javon ichida yuqoriga yoki pastga suring yoki pastdagi strelkalardan foydalaning. Qo‘shimcha boshqaruv stol ostida joylashgan. **Ortga** oxirgi amalni bekor qiladi. **Tozalash** faqat joriy stolni bo‘shatadi. Boshqa fanga o‘tib qaytganda stol sahifa qayta yuklanguncha saqlanadi.
 
 **Natijani yozish** → **Daftar**. Har bir fan bo‘yicha oxirgi 40 ta yozuv joriy profil uchun shu brauzerda saqlanadi. Mehmon rejimida bir brauzerdagi mehmonlar umumiy daftardan foydalanadi.
 

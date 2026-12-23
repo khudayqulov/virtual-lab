@@ -10,6 +10,7 @@ import { RoomView, PlanView } from '../graphics/RoomView.js';
 import { loadAtlas, specimen } from '../graphics/Specimens.js';
 import { vesselForTap } from '../core/WaterTap.js';
 import { RoomTap } from './RoomTap.js';
+import { device } from '../core/Wiring.js';
 import { RoomHands } from './RoomHands.js';
 
 const rooms = new Map();
@@ -21,8 +22,8 @@ const tips = () => ({
     'Добавьте в стакан воду и песок. Установите фильтр на второй стакан и перелейте смесь.',
   ),
   phys: tr(
-    'Batareya, lampochka va kalitni sim bilan halqa qilib ulang. Kalitni yoping.',
-    'Соедините батарею, лампу и ключ в кольцо. Замкните ключ.',
+    'Batareya va lampochkani stolga qo‘ying. Ikkita sim oling. Har bir sim bilan batareya va lampochkaning bittadan kontaktini ulang.',
+    'Поставьте батарею и лампу на стол. Возьмите два провода. Каждым соедините по одному контакту батареи и лампы.',
   ),
   bio: tr(
     'Ikki barg oling. Ularga turlicha yorug‘lik va namlik berib, ko‘rsatkichlarni solishtiring.',
@@ -35,12 +36,12 @@ const info = () => ({
     'Поднесите сосуд к цели. Не отпуская, ведите вверх для наклона, вниз для остановки. Работает и колесо мыши. Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Потяните сосуд вверх над раковиной, чтобы слить воду. Вращайте пустой сосуд под краном для промывки. Для смесей выберите «В отходы». Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
   ),
   phys: tr(
-    'Har ulashda bitta sim qo‘shiladi. Har qurilmada ikki kontakt bor. Ikki qurilmali halqa uchun ularni ikki marta ulang. Batareyalar bir yo‘nalishda ketma-ket ulanadi. Yukni ipga yoki prujinaga osib, davrni o‘lchang.',
-    'Каждое соединение добавляет провод. У прибора два контакта. Для контура из двух приборов соедините их дважды. Батареи соединяются последовательно в одном направлении. Подвесьте груз к нити или пружине и измерьте период.',
+    'Simni javondan oling yoki bir kontaktdan boshqasiga torting. Uzish uchun uchini bo‘sh joyga suring. Har kontaktga bitta sim ulanadi. Kalit dastasiga teging. Buyumni nomidan ushlab suring yoki javonga qaytaring. Qiymatni asbob ustida yuqoriga yoki pastga tortib sozlang. Yukni osing va tortib qo‘yib yuboring. O‘lchov asbobini mos qurilmaga olib boring.',
+    'Возьмите провод с полки или потяните от контакта к контакту. Перетащите конец на стол для отключения. На каждый контакт ставится один штекер. Коснитесь рычага ключа. Перемещайте за подпись, регулируйте движением вверх и вниз. Подвесьте, оттяните и отпустите груз. Подносите измерительные приборы к моделям.',
   ),
   bio: tr(
-    'Omil qiymatini tanlab modelga qo‘llang. Bir omilni bir necha modelda sinang. Lupa ostidagi tasvirni surib ko‘ring. Qiymatlar o‘quv modeli uchun taxminiy.',
-    'Выберите значение фактора и примените к модели. Проверьте один фактор на разных моделях. Двигайте изображение под лупой. Значения условны.',
+    'Lupani namuna bo‘ylab suring. Datchikni yurak yoki o‘pka ustiga olib boring. Yoritgichni ko‘z yoki bargga, yuklamani yurak yoki o‘pkaga, iqlim kamerasini bargga olib boring. Sozlash uchun asbobning ustini tik yo‘nalishda suring. Qurbaqa qatlamlarini ham shu tarzda almashtiring. Suvni barg ustida yuqoriga tortib quying. Natijalar taxminiy.',
+    'Ведите лупой по модели. Поднесите датчик к сердцу или лёгким. Перетащите лампу на глаз или лист, нагрузку на сердце или лёгкие, климатическую камеру на лист. Для настройки или смены слоя лягушки потяните вверх или вниз. Поднимите бутылку над листом для полива. Значения условны.',
   ),
 });
 function control(cmd, sym, text, compact = false) {
@@ -191,47 +192,103 @@ export class FreeLab {
         'Перемещайте предмет за подпись. Для настройки тяните верхнюю часть прибора вверх или вниз.',
       );
   }
+  guide() {
+    if (!this.started) return;
+    const a = this.room.find(this.selected);
+    if (this.tap && !this.room.docked)
+      return tr(
+        'Idishni boshqa idish yoki rakovina ustiga olib boring. ↑ Eging, ↓ tiklang.',
+        'Поднесите сосуд к другому сосуду или раковине. ↑ Наклоните, ↓ выпрямите.',
+      );
+    if (this.subject === 'bio') {
+      if (a?.key === 'frog')
+        return tr(
+          'Qatlamlarni ko‘rish uchun qurbaqa ustida yuqoriga yoki pastga suring.',
+          'Проведите вверх или вниз по лягушке для смены слоя.',
+        );
+      if (a?.key === 'moisture')
+        return tr(
+          'Suvni bargga olib boring va qo‘yib yubormasdan yuqoriga surib eging.',
+          'Поднесите воду к листу и потяните вверх для полива.',
+        );
+      return tr(
+        'Lupa yoki datchikni modelga olib boring. Sozlash uchun asbob yuzasini yuqoriga yoki pastga suring.',
+        'Поднесите лупу или датчик к модели. Для настройки тяните по прибору вверх или вниз.',
+      );
+    }
+    if (this.subject !== 'phys') return;
+    if (['spring', 'pendulum'].includes(a?.key))
+      return tr(
+        'Yukni osing, torting va qo‘yib yuboring. Ajratish uchun yuk nomidan torting.',
+        'Подвесьте груз, оттяните и отпустите. Для снятия потяните за подпись груза.',
+      );
+    if (a?.key === 'switch')
+      return (
+        readout(a, this.room.state).slice(0, 2).join(' · ') +
+        ' · ' +
+        tr(
+          'Dastani pastga surib ulang, yuqoriga surib uzing.',
+          'Опустите рычаг для замыкания, поднимите для размыкания.',
+        )
+      );
+    if (device(a) && this.room.state.edges.filter((pair) => pair.includes(a.id)).length >= 2)
+      return (
+        readout(a, this.room.state).join(' · ') +
+        tr(' · Sim uchini ushlab ajrating.', ' · Потяните за конец для отключения.')
+      );
+    if (!a || device(a))
+      return (
+        (a ? readout(a, this.room.state).slice(0, 2).join(' · ') + ' · ' : '') +
+        tr(
+          'Simni javondan oling. Har bir uchini alohida kontaktga torting.',
+          'Возьмите провод с полки. Потяните каждый конец к отдельному контакту.',
+        )
+      );
+  }
   refresh(message) {
-    const { items } = this.room.state;
+    const { items, leads } = this.room.state;
+    if (this.hands?.board) this.hands.board.armed = null;
     if (!this.room.find(this.selected)) this.selected = items.at(-1)?.id;
     this.stop();
     this.tap?.stop();
     this.$('.free-start').hidden = this.started;
     this.$('[data-cmd=start]').disabled = !this.ready;
     this.$('[data-cmd=undo]').disabled = !this.started || !this.room.undoStack.length;
-    this.$('[data-cmd=clear]').disabled = !this.started || !items.length;
+    this.$('[data-cmd=clear]').disabled = !this.started || !(items.length || leads.length);
     for (const btn of this.el.querySelectorAll('[data-stock]'))
       btn.disabled = !this.started || !this.ready;
-    this.$('.free-hint').hidden = !this.started || items.length > 0;
+    this.$('.free-hint').hidden = !this.started || items.length > 0 || leads.length > 0;
     this.$('.free-hint').innerHTML =
       icon('hand', 18) + tr('Javondan buyum oling', 'Возьмите предмет с полки');
     this.$('.object-tags').innerHTML = items
-      .filter((a) => !(a.target && a.key === 'weight'))
       .map(
         (a) =>
-          `<button data-item="${a.id}" aria-pressed="${a.id === this.selected}" title="${label(a)}">${label(a)}</button>`,
+          `<button data-item="${a.id}" data-key="${a.key}" ${device(a) ? 'class="electrical"' : ''} aria-pressed="${a.id === this.selected}" title="${label(a)}">${label(a)}</button>`,
       )
       .join('');
-    this.status(
-      message ||
-        (this.tap && this.started && !this.room.docked
-          ? tr(
-              'Idishni boshqa idish yoki rakovina ustiga olib boring. ↑ Eging, ↓ tiklang.',
-              'Поднесите сосуд к другому сосуду или раковине. ↑ Наклоните, ↓ выпрямите.',
-            )
-          : null),
-    );
+    this.status(message || this.guide());
     this.inspect();
     this.tap?.render();
     if (this.ready) this.view.sync(this.room.state, this.selected);
   }
   positions() {
     this.tap?.controls.position(this.view);
+    this.hands?.board?.draw();
+    this.hands?.instrument?.draw();
     const drag = this.view.drag;
     for (const tag of this.el.querySelectorAll('[data-item]')) {
       const id = Number(tag.dataset.item),
         a = id === drag?.id ? drag : this.room.find(id);
       if (!a) continue;
+      if (a.key === 'weight' && a.target) {
+        const parent = drag?.id === a.target ? drag : this.room.find(a.target);
+        const [x, y] = this.view.project([parent.x, 0, parent.z]);
+        tag.style.left = x + '%';
+        tag.style.top = 'calc(' + y + '% + 26px)';
+        tag.classList.add('load');
+        tag.hidden = false;
+        continue;
+      }
       tag.hidden = (this.view.sink && id === this.room.docked?.id) || id === this.view.manual?.a.id;
       const liquid = this.view.manual?.b;
       if (liquid?.id === id)
@@ -257,6 +314,7 @@ export class FreeLab {
       param = d.param;
     const links = [];
     for (const b of state.items) {
+      if (device(a) && device(b)) continue;
       const op = this.room.action(a, b);
       if (op)
         links.push(
@@ -271,10 +329,7 @@ export class FreeLab {
       )
       .join('');
     const attached = a.target || state.items.some((b) => b.target === a.id);
-    const isMotion =
-      ['pendulum', 'spring'].includes(a.key) &&
-      mechanics(a, state.items) &&
-      this.view instanceof RoomView;
+    const isMotion = ['pendulum', 'spring'].includes(a.key) && mechanics(a, state.items);
     const related = shelves[this.subject]
       .filter((key) => this.room.action(a, { key }) || this.room.action({ key }, a))
       .slice(0, 4);
@@ -290,10 +345,12 @@ export class FreeLab {
     <input data-setting type="range" min="${param.min}" max="${param.max}" step="${param.step}" value="${a.value}"></label>`
         : ''
     }</div>
+    ${this.subject !== 'chem' ? '<details class="other-input"><summary>' + tr('Klaviatura bilan boshqarish', 'Управление с клавиатуры') + '</summary>' : ''}
     <div class="compatible">
     ${a.key === 'switch' ? control('toggle', 'zap', a.on ? tr('Kalitni ochish', 'Разомкнуть') : tr('Kalitni yopish', 'Замкнуть')) : ''}
     ${isMotion ? control('motion', 'play', tr('Tebratish', 'Запустить колебания')) : ''}
     ${a.key === 'lens' && a.target ? control('enlarge', 'zoom-in', tr('Lupada ko‘rish', 'Под лупой')) : ''}
+    ${device(a) ? '<p>' + tr('Kontaktni tanlash va ulash uchun Tab va Enter tugmalaridan foydalaning.', 'Для выбора и соединения контактов используйте Tab и Enter.') + '</p>' : ''}
     ${links.join('') || `<p>${tr('Mos buyumlar', 'Совместимы')} · ${related.map(name).join(', ')}</p>`}
     ${connections}
     ${attached ? control('disconnect', 'x', tr('Ajratish', 'Отсоединить')) : ''}
@@ -305,6 +362,7 @@ export class FreeLab {
           : ''
     }
     </div>
+    ${this.subject !== 'chem' ? '</details>' : ''}
     <div class="trial-tools">${control('save', 'notebook-pen', tr('Natijani yozish', 'Записать'))}${control('remove', 'rotate-ccw', tr('Javonga qaytarish', 'На полку'))}</div>
    </div>`;
     const picked = this.$('.bench-items [aria-pressed=true]');
@@ -317,6 +375,15 @@ export class FreeLab {
       return this.status(
         tr('Stolda joy yetmadi. Biror buyumni javonga qaytaring.', 'Освободите место на столе.'),
       );
+    if (key === 'wire') {
+      this.refresh(
+        tr(
+          'Har bir sim uchini alohida ushlab kontaktga torting.',
+          'Перетащите каждый конец провода на контакт.',
+        ),
+      );
+      return item;
+    }
     this.selected = item.id;
     this.refresh(
       key === 'water'
@@ -338,7 +405,12 @@ export class FreeLab {
       return;
     }
     this.selected = a.id;
-    const reading = readout(a.target || catalog[a.key].group === 'circuit' ? a : b, this.room.state);
+    this.showReading(a, b, before);
+  }
+  showReading(a, b, before = 0) {
+    const reading = readout(a.target || device(a) ? a : b, this.room.state);
+    if (a.target && (catalog[a.key].group === 'factors' || a.key === 'heater'))
+      reading.push(...readout(b, this.room.state).slice(0, 1));
     const amount = volume(b) - before;
     this.refresh(
       label(a) +
@@ -353,7 +425,6 @@ export class FreeLab {
     if (amount && this.view.pour && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.view.pour(a, b, this.room.undoStack.at(-1));
     }
-    if (a.key === 'lens') this.magnify(a);
   }
   click(e) {
     if (this.tap?.controls.busy || this.hands?.hold) return;
@@ -440,7 +511,14 @@ export class FreeLab {
   save() {
     const state = this.room.state;
     const rows = state.items.map((a) => label(a) + ' · ' + readout(a, state).join(' · '));
-    if (state.edges.length) rows.push(state.edges.map((pair) => pair.join(' ↔ ')).join(', '));
+    for (const w of state.leads) {
+      const ends = w.ends.map((p) =>
+        p.id == null
+          ? tr('Bo‘sh', 'Свободно')
+          : label(this.room.find(p.id)) + ' (' + (p.side > 0 ? '+' : '−') + ')',
+      );
+      rows.push(name('wire') + ' ' + -w.id + ' · ' + ends.join(' ↔ '));
+    }
     const entries = Storage.get(this.key, []);
     entries.unshift({ date: Date.now(), rows });
     const saved = Storage.set(this.key, entries.slice(0, 40));

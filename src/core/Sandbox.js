@@ -1,3 +1,4 @@
+import { device, placeWire, rebuild, connected, connectFree, loopVoltage } from './Wiring.js';
 import { sinkAction } from './Sink.js';
 import { outlet, atOutlet, vesselForTap, clearOfTap } from './WaterTap.js';
 import { catalog, shelves, name, label } from './Inventory.js';
@@ -68,6 +69,7 @@ function bioUse(a, b) {
       verb: tr('Qo‘llash', 'Применить'),
       run() {
         b[a.key] = a.value;
+        if (a.key !== 'moisture') a.target = b.id;
       },
     };
   if (a.key === 'monitor' || a.key === 'lens')
@@ -89,15 +91,19 @@ export function mechanics(item, items) {
   return { weight, period, length };
 }
 export const pressure = (a) => 101.325 * (100 / a.value) * ((a.temp + 273.15) / 295.15);
-const degree = (edges, id) => edges.filter((pair) => pair.includes(id)).length;
-export function circuit(start, { items, edges }) {
+const degree = (edges, id) => edges.reduce((sum, pair) => sum + pair.filter((n) => n === id).length, 0);
+export function circuit(start, state) {
+  const { items, edges } = state;
   const connected = new Set([start.id]);
   for (const id of connected) {
     for (const pair of edges) if (pair.includes(id)) for (const other of pair) connected.add(other);
   }
   const chain = items.filter((i) => connected.has(i.id));
   const closed = chain.every((a) => degree(edges, a.id) === 2 && (a.key !== 'switch' || a.on));
-  const voltage = chain.reduce((sum, a) => sum + (a.key === 'battery' ? a.value : 0), 0);
+  const voltage =
+    closed && state.leads
+      ? loopVoltage(start, state)
+      : chain.reduce((sum, a) => sum + (a.key === 'battery' ? a.value : 0), 0);
   const ohms = chain.reduce((sum, a) => sum + (['resistor', 'lamp'].includes(a.key) ? a.value : 0), 0);
   const short = closed && voltage > 0 && !ohms;
   const current = closed && ohms ? voltage / ohms : 0;
@@ -111,19 +117,8 @@ export function circuit(start, { items, edges }) {
 }
 
 function physical(a, b, state) {
-  if (group(a) === 'circuit' && group(b) === 'circuit')
-    return {
-      verb: attach(),
-      run() {
-        // Each edge occupies one terminal at both ends, allowing a two-part loop as well.
-        if ([a, b].some((i) => degree(state.edges, i.id) >= 2))
-          return tr(
-            'Ikkala kontakt band. Avval simni uzing.',
-            'Оба контакта заняты. Сначала отключите провод.',
-          );
-        state.edges.push([a.id, b.id]);
-      },
-    };
+  if ((device(a) || a.key === 'wire') && device(b))
+    return { verb: attach(), run: () => connectFree(state, a, b) };
   if (a.key === 'voltmeter' && ['lamp', 'battery', 'resistor'].includes(b.key))
     return {
       verb: measure(),
@@ -137,6 +132,7 @@ function physical(a, b, state) {
         verb: tr('Haroratni berish', 'Установить температуру'),
         run() {
           b.temp = a.value;
+          a.target = b.id;
         },
       };
     if (a.key === 'gauge')
@@ -206,6 +202,10 @@ export function readout(a, s) {
     const { title, value, unit, inputs } = biology(a);
     return [title + ' · ' + value + ' ' + unit, ...inputs];
   }
+  if (a.key === 'wire')
+    return a.ends.map((p) =>
+      p.id == null ? tr('Bo‘sh uch', 'Свободный конец') : label(s.items.find((i) => i.id === p.id)),
+    );
   if (d.group === 'circuit') {
     const { current, closed, short, ohms, voltage, drop } = circuit(a, s);
     const lines = [
@@ -254,7 +254,7 @@ const spots = [0, -1.65, 1.65, -3.3, 3.3]
 export function bounded({ x, z }) {
   return { x: clamp(x, -3.65, 3.65), z: clamp(z, -2.25, 2.25) };
 }
-const blank = () => ({ items: [], edges: [], next: 1 });
+const blank = () => ({ items: [], edges: [], leads: [], next: 1, nextLead: -1 });
 export class Sandbox {
   constructor(subject) {
     this.subject = subject;
@@ -262,7 +262,7 @@ export class Sandbox {
     this.undoStack = [];
   }
   find(id) {
-    return this.state.items.find((a) => a.id === id);
+    return (id < 0 ? this.state.leads : this.state.items).find((a) => a.id === id);
   }
   spot(point, ignore) {
     const free = (p) =>
@@ -293,7 +293,25 @@ export class Sandbox {
       on: false,
     };
   }
+  wire(ends, id) {
+    if (this.subject !== 'phys') return;
+    const prev = structuredClone(this.state);
+    const wire = placeWire(this.state, ends, id);
+    if (wire) this.remember(prev);
+    return wire;
+  }
   add(key, point) {
+    if (key === 'wire') {
+      const n = this.state.leads.length;
+      const { x, z } = bounded(
+        point || { x: ((n % 3) - 1) * 2.15, z: 1.6 - (Math.floor(n / 3) % 4) * 1.06 },
+      );
+      const cx = clamp(x, -2.9, 2.9);
+      return this.wire([
+        { x: cx - 0.73, z },
+        { x: cx + 0.73, z },
+      ]);
+    }
     if (!shelves[this.subject].includes(key)) return;
     const p =
       this.subject === 'chem' && atOutlet(point) && vesselForTap(key) && !this.docked
@@ -358,19 +376,52 @@ export class Sandbox {
         ? physical(a, b, this.state)
         : bioUse(a, b);
   }
+  // Dropping a new instrument straight onto a model is a single gesture.
+  putOn(key, target) {
+    const a = this.pickup(key);
+    const b = this.find(target);
+    const op = this.action(a, b);
+    if (this.subject === 'chem' || !op || device(a) || key === 'wire')
+      return { error: tr('Mos buyumni tanlang.', 'Выберите подходящий предмет.') };
+    const pos = this.spot();
+    if (!pos) return { error: tr('Stolda joy yetmadi.', 'Освободите место на столе.') };
+    const before = structuredClone(this.state);
+    Object.assign(a, pos);
+    this.state.items.push(a);
+    this.state.next++;
+    const error = this.apply(op, a, target);
+    if (error) {
+      this.state = before;
+      return { error };
+    }
+    this.remember(before);
+    return { item: a };
+  }
   use(id, target) {
     const a = this.find(id),
       b = this.find(target);
     const op = this.action(a, b);
     if (!op) return tr('Bu juftlik ishlamaydi. Mos asbobni tanlang.', 'Эти предметы несовместимы.');
     const before = structuredClone(this.state);
-    const error = op.run();
+    const error = this.apply(op, a, target);
     if (error) return error;
     this.remember(before);
+  }
+  apply(op, a, target) {
+    const error = op.run();
+    if (!error && a.target === target && (group(a) === 'factors' || a.key === 'heater')) {
+      for (const other of this.state.items)
+        if (other !== a && other.target === target && other.key === a.key) delete other.target;
+    }
+    return error;
   }
   change(id, command, arg) {
     const a = this.find(id);
     if (!a && command !== 'clear') return;
+    if (a?.key === 'wire' && command !== 'clear') {
+      if (command === 'remove') this.wire(null, id);
+      return;
+    }
     const prev = structuredClone(this.state);
     switch (command) {
       case 'clear':
@@ -380,12 +431,15 @@ export class Sandbox {
         const p = this.spot(arg, id);
         if (!p) return;
         Object.assign(a, p);
+        if (this.subject !== 'chem') delete a.target;
         break;
       }
       case 'set': {
         const p = catalog[a.key].param;
         if (!p || !Number.isFinite(arg)) return;
         a.value = round(clamp(Math.round(arg / p.step) * p.step, p.min, p.max));
+        const target = this.find(a.target);
+        if (target && (a.key === 'heater' || group(a) === 'factors')) this.action(a, target)?.run();
         break;
       }
       case 'toggle':
@@ -411,13 +465,20 @@ export class Sandbox {
         break;
       case 'disconnect':
       case 'remove':
-        this.state.edges = this.state.edges.filter((pair) => !pair.includes(id));
+        if (device(a)) {
+          for (const w of this.state.leads)
+            for (const [i, p] of w.ends.entries()) {
+              if (p.id === id)
+                w.ends[i] = bounded({ x: a.x + p.side * 0.62, z: a.z + (a.z > 1 ? -0.9 : 0.9) });
+            }
+          rebuild(this.state);
+        }
         for (const item of this.state.items) if (item.target === id || item === a) delete item.target;
         if (command === 'remove') this.state.items = this.state.items.filter((i) => i !== a);
         break;
       case 'unwire': {
         if (!this.state.edges[arg]?.includes(id)) return;
-        this.state.edges.splice(arg, 1);
+        placeWire(this.state, null, this.state.leads.filter(connected)[arg].id);
         break;
       }
       default:
