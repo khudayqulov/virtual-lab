@@ -182,7 +182,7 @@ export async function materials() {
   return { environment, lab, steel, bench, glass, water };
 }
 
-export function addStudio(scene, mat) {
+export function addStudio(scene, mat, reflectionStrength = 0.23) {
   scene.environment = mat.environment;
   scene.environmentIntensity = 1.05;
   scene.environmentRotation.y = 1.85;
@@ -233,7 +233,7 @@ export function addStudio(scene, mat) {
       for(int i=-2;i<=2;i++){
         localReflection+=texture2D(reflected,reflectedUV+vec2(0.,float(i)*.005)).rgb*.2;
       }
-      outgoingLight=mix(outgoingLight,localReflection,.23);
+      outgoingLight=mix(outgoingLight,localReflection,${reflectionStrength.toFixed(2)});
       #include <opaque_fragment>`,
       );
   };

@@ -1,5 +1,5 @@
 const prefix = 'virtual-lab-' + self.registration.scope + '-';
-const version = prefix + '20aff04b6061';
+const version = prefix + 'c6a1e777f8b7';
 const files = [
   "./",
   "./assets/atlas.png",
@@ -30,7 +30,10 @@ const files = [
   "./src/core/Desk.js",
   "./src/core/Experiments.js",
   "./src/core/FreeMode.js",
+  "./src/core/Inventory.js",
+  "./src/core/Mixture.js",
   "./src/core/PDFGenerator.js",
+  "./src/core/Sandbox.js",
   "./src/core/Storage.js",
   "./src/core/Workshop.js",
   "./src/graphics/Anatomy.js",
@@ -41,6 +44,9 @@ const files = [
   "./src/graphics/Physics.js",
   "./src/graphics/Pupil.js",
   "./src/graphics/Renderer.js",
+  "./src/graphics/RoomModels.js",
+  "./src/graphics/RoomView.js",
+  "./src/graphics/Specimens.js",
   "./src/graphics/Studio.js",
   "./src/i18n/index.js",
   "./src/i18n/ru.json",
@@ -48,14 +54,17 @@ const files = [
   "./src/main.js",
   "./src/styles/app.css",
   "./src/styles/explore.css",
+  "./src/styles/rooms.css",
   "./src/ui/AppShell.js",
   "./src/ui/ControlPanel.js",
+  "./src/ui/FreeLab.js",
   "./src/ui/Hands.js",
   "./src/ui/Home.js",
   "./src/ui/InfoPanel.js",
   "./src/ui/Laboratory.js",
   "./src/ui/PDFModal.js",
   "./src/ui/QuizModal.js",
+  "./src/ui/RoomHands.js",
   "./src/ui/TeacherPanel.js"
 ];
 

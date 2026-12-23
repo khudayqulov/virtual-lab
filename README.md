@@ -20,7 +20,21 @@ Chrome, Edge yoki Firefox → manzil satri → http://127.0.0.1:8000/
 
 Python 3 va WebGL 2 ishlaydigan brauzer kerak. Server ES modullar va lokal resurslarni HTTP orqali yuklaydi. Birinchi to‘liq yuklanishdan keyin Service Worker fayllarni shu manzilda oflayn ishlatish uchun keshlaydi. ZIP ichida barcha kutubxonalar mavjud.
 
-## Boshqaruv
+## Fanlar bo‘yicha erkin laboratoriyalar
+
+Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani boshlash**. Katalogdan ham kirish mumkin. Tayyor tajribani tanlash yoki unga baho olish shart emas.
+
+- [Kimyo](https://khudayqulov.github.io/virtual-lab/#/free?subject=chem) javonida 20 xil buyum bor. Bir nechta idish oling, miqdorni sozlang, moddani idish ustiga sudrang. Suyuqlikni pipetka bilan tortib oling yoki idishlar orasida quying. Tayoqcha bilan aralashtiring. Filtrni qabul qiluvchi idishga o‘rnating. Filtr bilan quyishda erimagan qoldiq boshlang‘ich idish hisobida qoladi.
+- [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 14 xil buyum bor. Elektr qismlarini bir-biriga sudrab sim ulang. Har qismning ikkita kontakti bor. Ikki qismdan halqa yasash uchun ularni ikki marta ulang. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
+- [Biologiya](https://khudayqulov.github.io/virtual-lab/#/free?subject=bio) javonida 11 xil buyum bor. Yorug‘likni barg va ko‘zga, jismoniy yuklamani yurak va o‘pkaga qo‘llang. Namlik va haroratning bargga ta’sirini solishtiring. Qurbaqa modelida qatlamni tanlang. Lupa bilan tasvirni kattalashtiring.
+
+Javondan bir buyumning bir nechta nusxasini olish mumkin. Har bir nusxaning raqami, parametrlari va joyi alohida. Telefonda javon ostidagi strelkalar bilan boshqa qatorlarni oching. Sudrash o‘rniga buyumni bosing va stol ostidagi tugma orqali amalni tanlang. **Ortga** oxirgi amalni bekor qiladi. **Tozalash** faqat joriy stolni bo‘shatadi. Boshqa fanga o‘tib qaytganda stol sahifa qayta yuklanguncha saqlanadi.
+
+**Natijani yozish** → **Daftar**. Har bir fan bo‘yicha oxirgi 40 ta yozuv joriy profil uchun shu brauzerda saqlanadi. Mehmon rejimida bir brauzerdagi mehmonlar umumiy daftardan foydalanadi.
+
+Hisoblar soddalashtirilgan o‘quv modellariga asoslangan. Kimyoda hajmlar qo‘shiladi, suyuqlik zichligi 1 g/ml deb olinadi. pH suyultirilgan kuchli kislota va ishqor uchun 25 °C dagi yaqinlashuv bilan aniqlanadi. Elektrda ideal ketma-ket zanjir, mexanikada kichik tebranishlar, gaz uchun ideal gaz tenglamasi ishlatiladi. Biologik ko‘rsatkichlar taxminiy. Javondagi buyumlarning faqat modelga kiritilgan birikmalari natija beradi. WebGL 2 ishlamasa, erkin laboratoriya soddalashtirilgan 2D ko‘rinishga o‘tadi.
+
+## Tayyor tajribalarni boshqarish
 
 Bosh sahifa → fanni tanlang → tajribani oching → rejimni tanlang → **Tajribani boshlash**. Tugma bosilguncha vaqt hisoblanmaydi.
 
@@ -28,7 +42,7 @@ Bosh sahifa → fanni tanlang → tajribani oching → rejimni tanlang → **Taj
 - **Erkin tajriba** rejimida mavjud asboblarni o‘zingiz tanlang. Kerakli qismlar ulangach yoki idish tayyorlangach tegishli amallar ochiladi. Kimyoda avval himoya vositalarini tanlang. Mashq davomida erkin rejimga o‘tish mumkin. Tugallanmagan mashq bajarilgan deb belgilanmaydi.
 - **Yangi sinov** ish joyini yangilaydi va shu mashg‘ulotdagi o‘lchovlarni saqlaydi. Oddiy qayta boshlash tugmasi rejim tanlashga qaytaradi.
 
-## Erkin ish stoli
+## Tayyor tajribadagi erkin ish stoli
 
 Erkin tajribani bevosita boshlaganda stol bo‘sh bo‘ladi. Asboblar panelidan kerakli buyumni sichqoncha yoki barmoq bilan stolga sudrang. Bir marta bosish uni bo‘sh joyga qo‘yadi. Buyumni yana ushlab suring. Asbobning stol ustidagi joyini almashtirish uning tarkibini saqlaydi. Yo‘riqnomadan erkin rejimga o‘tganda jihozlar va o‘lchovlar qoladi.
 
@@ -85,7 +99,7 @@ Bosh sahifa tasvirlari, xona foni, yurak va qurbaqaning o‘quv tasvirlari Image
 
 ## Tekshirish
 
-Loyiha papkasida Node.js 22.12 yoki undan yangi versiya bilan 12 ta tajriba uchun sinovlarni ishga tushirish mumkin.
+Loyiha papkasida Node.js 22.12 yoki undan yangi versiya bilan uchta erkin laboratoriya va 12 ta tayyor tajriba uchun sinovlarni ishga tushirish mumkin.
 
 ```bash
 node --test tests/*.mjs

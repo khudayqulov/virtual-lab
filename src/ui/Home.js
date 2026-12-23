@@ -8,6 +8,9 @@ export function notebookKey() {
   const session = Storage.getSession();
   return 'book_' + JSON.stringify([session?.name, session?.region, session?.school]);
 }
+export function freeLink(key, withName = false) {
+  return `<a class="free-link" data-free="${key}" href="#/free?subject=${key}">${icon(withName ? subjects[key] : 'hand', 18)}${withName ? t('common.' + key) + ' · ' : ''}${tr('Erkin laboratoriya', 'Свободная лаборатория')}${icon('arrow-right', 16)}</a>`;
+}
 export function home(shell) {
   const book = Storage.get(notebookKey(), {});
   shell.app.innerHTML = `<section class="welcome">
@@ -24,9 +27,9 @@ export function home(shell) {
    .map(([key, sym]) => {
      const list = labs.filter((l) => l.subject === key),
        n = list.filter((l) => book[l.id] && book[l.id].guided !== false).length;
-     return `<a class="course ${key}" href="#/catalog?subject=${key}"><i>${icon(sym, 23)}</i>
+     return `<div class="course-pair"><a class="course ${key}" href="#/catalog?subject=${key}"><i>${icon(sym, 23)}</i>
  <strong>${t('common.' + key)}</strong><span>${n ? tr(n + ' / ' + list.length + ' yakunlandi', 'Пройдено ' + n + ' из ' + list.length) : tr(list.length + ' ta tajriba', list.length + ' опыта')}</span>
- <b>${icon('arrow-up-right', 19)}</b></a>`;
+ <b>${icon('arrow-up-right', 19)}</b></a>${freeLink(key)}</div>`;
    })
    .join('')}</div></section>`;
   shell.app.querySelector('#how').onclick = () =>
@@ -35,8 +38,8 @@ export function home(shell) {
    [
      'layout-grid',
      tr(
-       'Fanni va tajribani tanlang. Rejimni belgilang va «Tajribani boshlash»ni bosing.',
-       'Выберите предмет, опыт и режим. Нажмите «Начать опыт».',
+       'Fan ostidagi «Erkin laboratoriya»ni oching yoki fan kartasidan tayyor tajribani tanlang. «Tajribani boshlash»ni bosing.',
+       'Откройте свободную лабораторию под карточкой или выберите готовый опыт. Нажмите «Начать опыт».',
      ),
    ],
    [

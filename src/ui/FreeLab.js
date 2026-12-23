@@ -1,0 +1,435 @@
+import { tr } from '../core/Experiments.js';
+import { t } from '../i18n/index.js';
+import { icon, escape } from './AppShell.js';
+import { subjects, notebookKey } from './Home.js';
+import { Storage } from '../core/Storage.js';
+import { catalog, shelves, name, label } from '../core/Inventory.js';
+import { Sandbox, readout, mechanics } from '../core/Sandbox.js';
+import { volume } from '../core/Mixture.js';
+import { RoomView, PlanView } from '../graphics/RoomView.js';
+import { loadAtlas, specimen } from '../graphics/Specimens.js';
+import { RoomHands } from './RoomHands.js';
+
+const rooms = new Map();
+const title = () => tr('Erkin laboratoriya', 'Свободная лаборатория');
+const subjectName = (k) => t('common.' + k);
+const tips = () => ({
+  chem: tr(
+    'Stakanga suv va qum soling. Ikkinchi stakanga filtr qo‘yib, aralashmani unga quying.',
+    'Добавьте в стакан воду и песок. Установите фильтр на второй стакан и перелейте смесь.',
+  ),
+  phys: tr(
+    'Batareya, lampochka va kalitni sim bilan halqa qilib ulang. Kalitni yoping.',
+    'Соедините батарею, лампу и ключ в кольцо. Замкните ключ.',
+  ),
+  bio: tr(
+    'Ikki barg oling. Ularga turlicha yorug‘lik va namlik berib, ko‘rsatkichlarni solishtiring.',
+    'Возьмите два листа. Сравните их при разной освещённости и влажности.',
+  ),
+});
+const info = () => ({
+  chem: tr(
+    'Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
+    'Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
+  ),
+  phys: tr(
+    'Har ulashda bitta sim qo‘shiladi. Har qurilmada ikki kontakt bor. Ikki qurilmali halqa uchun ularni ikki marta ulang. Batareyalar bir yo‘nalishda ketma-ket ulanadi. Yukni ipga yoki prujinaga osib, davrni o‘lchang.',
+    'Каждое соединение добавляет провод. У прибора два контакта. Для контура из двух приборов соедините их дважды. Батареи соединяются последовательно в одном направлении. Подвесьте груз к нити или пружине и измерьте период.',
+  ),
+  bio: tr(
+    'Omil qiymatini tanlab modelga qo‘llang. Bir omilni bir necha modelda sinang. Lupa ostidagi tasvirni surib ko‘ring. Qiymatlar o‘quv modeli uchun taxminiy.',
+    'Выберите значение фактора и примените к модели. Проверьте один фактор на разных моделях. Двигайте изображение под лупой. Значения условны.',
+  ),
+});
+function control(cmd, sym, text, compact = false) {
+  return `<button data-cmd="${cmd}" title="${text}" aria-label="${text}">${icon(sym, 17)}${compact ? '' : '<span>' + text + '</span>'}</button>`;
+}
+export class FreeLab {
+  constructor(shell, subject) {
+    this.shell = shell;
+    this.subject = subject;
+    this.key = 'free_' + subject + '_' + notebookKey();
+    if (!rooms.has(this.key)) rooms.set(this.key, new Sandbox(subject));
+    this.room = rooms.get(this.key);
+    this.started = false;
+    this.category = '';
+    this.$ = (s) => this.el.querySelector(s);
+  }
+  mount() {
+    const s = this.subject;
+    this.shell.app.innerHTML = `<section class="free-lab" data-subject="${s}">
+    <div class="free-heading"><div><a href="#/catalog?subject=${s}">${icon('arrow-left', 16)}${tr('Tajribalar', 'Опыты')}</a><h1>${title()}</h1></div>
+    <nav aria-label="${tr('Fanlar', 'Предметы')}">${Object.keys(subjects)
+      .map(
+        (k) =>
+          `<a href="#/free?subject=${k}" aria-current="${k === s ? 'page' : 'false'}">${icon(subjects[k], 17)}${subjectName(k)}</a>`,
+      )
+      .join('')}</nav></div>
+    <div class="free-grid">
+    <aside class="free-shelf"><h2>${icon('layout-grid')}${tr('Javon', 'Полка')} <small>${shelves[s].length}</small></h2>
+      <div class="stock-tools"><select aria-label="${tr('Toifa', 'Группа')}"><option value="">${tr('Hammasi', 'Все')}</option>${[...new Set(shelves[s].map((k) => catalog[k].group))].map((group) => `<option value="${group}">${name(group)}</option>`).join('')}</select>
+      <input type="search" aria-label="${tr('Javondan izlash', 'Поиск на полке')}" placeholder="${tr('Izlash…', 'Поиск…')}"></div>
+      <div class="stock-grid"></div>
+      <div class="shelf-turn">${control('prev', 'chevron-left', tr('Oldingi qator', 'Предыдущий ряд'), true)}<small></small>${control('next', 'chevron-right', tr('Keyingi qator', 'Следующий ряд'), true)}</div>
+    </aside>
+    <section class="free-bench">
+     <div class="bench-bar"><strong>${icon('move-3d', 18)}${subjectName(s)}</strong>
+     <div>${control('undo', 'rotate-ccw', tr('Ortga', 'Отменить'))}${control('clear', 'trash-2', tr('Tozalash', 'Очистить'))}${control('book', 'notebook-pen', tr('Daftar', 'Журнал'))}${control('help', 'book-open', tr('Yordam', 'Помощь'), true)}</div></div>
+     <div class="free-scene">
+       <canvas aria-label="${subjectName(s)}"></canvas><div class="object-tags"></div>
+       <div class="free-start">
+         <div><i>${icon(subjects[s], 26)}</i><h2>${subjectName(s)} · ${shelves[s].length} ${tr('xil buyum', 'предметов')}</h2>
+         <p>${tr('Javondan asboblarni oling va o‘z tajribangizni tuzing.', 'Берите приборы с полки и создавайте свои опыты.')}</p>
+         <button class="primary" data-cmd="start" disabled>${icon('play', 16)}${tr('Tajribani boshlash', 'Начать опыт')}</button></div>
+       </div>
+       <div class="free-hint"></div>
+     </div>
+     <div class="free-status" role="status"></div>
+    </section>
+    <section class="free-inspect"></section>
+    </div></section>`;
+    this.el = this.shell.app.firstElementChild;
+    this.el.onclick = (e) => this.click(e);
+    this.el.oninput = (e) => this.input(e);
+    this.el.onchange = (e) => {
+      if (e.target.matches('[data-setting]')) {
+        this.room.change(this.selected, 'set', Number(e.target.value));
+        this.refresh();
+      }
+    };
+    this.$('select').value = this.category;
+    const grid = this.$('.stock-grid');
+    this.pager = new ResizeObserver(() => this.turn());
+    this.pager.observe(grid);
+    grid.onscroll = () => this.turn();
+    this.drawStock();
+    this.refresh();
+    this.initView();
+  }
+  async initView() {
+    const el = this.el;
+    const canvas = this.$('canvas');
+    let view;
+    try {
+      if (this.subject === 'bio') this.images = await loadAtlas();
+      if (this.el !== el || this.disposed) return;
+      view = new RoomView(canvas);
+      this.view = view;
+      await view.start(this.room.state, this.images);
+    } catch (error) {
+      if (this.el !== el || this.disposed) return;
+      console.warn('Plan view', error);
+      view?.dispose();
+      const newCanvas = canvas.cloneNode(false);
+      canvas.replaceWith(newCanvas);
+      view = new PlanView(newCanvas);
+      this.view = view;
+      view.start(this.room.state, this.images);
+    }
+    if (this.el !== el || this.disposed) return;
+    this.ready = true;
+    this.hands = new RoomHands(this);
+    view.afterDraw = () => this.positions();
+    this.refresh();
+    this.$('canvas').dataset.ready = 'true';
+  }
+  drawStock() {
+    const q = this.$('[type=search]').value.trim().toLowerCase();
+    const list = shelves[this.subject].filter(
+      (k) =>
+        (!this.category || catalog[k].group === this.category) &&
+        (name(k) + ' ' + (catalog[k].formula || '')).toLowerCase().includes(q),
+    );
+    this.$('.stock-grid').innerHTML =
+      list
+        .map((k) => {
+          const d = catalog[k];
+          return `<button data-stock="${k}" ${this.started && this.ready ? '' : 'disabled'}><i style="color:${d.tint || 'var(--room)'}">${icon(d.icon, 21)}</i><span>${name(k)}</span>${d.capacity || d.formula ? `<small>${d.formula || d.capacity + ' ml'}</small>` : ''}</button>`;
+        })
+        .join('') || `<p>${tr('Topilmadi', 'Нет результатов')}</p>`;
+    this.turn();
+  }
+  turn(step = 0) {
+    const grid = this.$('.stock-grid'),
+      items = grid.querySelectorAll('button');
+    const pager = this.$('.shelf-turn');
+    pager.hidden = !(items.length && grid.scrollHeight > grid.clientHeight + 1);
+    if (pager.hidden) return;
+    const row = items[0].offsetHeight + parseFloat(getComputedStyle(grid).rowGap);
+    if (step) grid.scrollTop += step * row * 2;
+    const r = grid.getBoundingClientRect();
+    const nums = Array.from(items, (item, i) => {
+      const rect = item.getBoundingClientRect();
+      return rect.top < r.bottom - 8 && rect.bottom > r.top + 8 ? i + 1 : 0;
+    }).filter(Boolean);
+    pager.querySelector('small').textContent = nums[0] + '–' + nums.at(-1) + ' / ' + items.length;
+    this.$('[data-cmd=prev]').disabled = grid.scrollTop < 1;
+    this.$('[data-cmd=next]').disabled = grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1;
+  }
+  input(e) {
+    const el = e.target;
+    if (el.matches('select,[type=search]')) {
+      this.category = this.$('select').value;
+      this.drawStock();
+      this.$('.stock-grid').scrollTop = 0;
+    }
+    if (el.matches('[data-setting]'))
+      this.$('.free-param output').textContent =
+        el.value + ' ' + catalog[this.room.find(this.selected).key].param.unit;
+  }
+  status(text) {
+    this.$('.free-status').textContent =
+      text ||
+      tr(
+        'Buyumni stolga sudrang yoki bosing. Ishlatish uchun uni boshqa buyum ustiga olib boring.',
+        'Перетащите предмет на стол или нажмите на него. Для работы перенесите его на другой предмет.',
+      );
+  }
+  refresh(message) {
+    const { items } = this.room.state;
+    if (!this.room.find(this.selected)) this.selected = items.at(-1)?.id;
+    this.stop();
+    this.$('.free-start').hidden = this.started;
+    this.$('[data-cmd=start]').disabled = !this.ready;
+    this.$('[data-cmd=undo]').disabled = !this.started || !this.room.undoStack.length;
+    this.$('[data-cmd=clear]').disabled = !this.started || !items.length;
+    for (const btn of this.el.querySelectorAll('[data-stock]'))
+      btn.disabled = !this.started || !this.ready;
+    this.$('.free-hint').hidden = !this.started || items.length > 0;
+    this.$('.free-hint').innerHTML =
+      icon('hand', 18) + tr('Javondan buyum oling', 'Возьмите предмет с полки');
+    this.$('.object-tags').innerHTML = items
+      .filter((a) => !(a.target && a.key === 'weight'))
+      .map(
+        (a) =>
+          `<button data-item="${a.id}" aria-pressed="${a.id === this.selected}" title="${label(a)}">${label(a)}</button>`,
+      )
+      .join('');
+    this.status(message);
+    this.inspect();
+    if (this.ready) this.view.sync(this.room.state, this.selected);
+  }
+  positions() {
+    const drag = this.view.drag;
+    for (const tag of this.el.querySelectorAll('[data-item]')) {
+      const id = Number(tag.dataset.item),
+        a = id === drag?.id ? drag : this.room.find(id);
+      if (!a) continue;
+      const [x, y] = this.view.project([a.x, 0, a.z]);
+      tag.style.left = x + '%';
+      tag.style.top = y + '%';
+      tag.classList.toggle('aimed', id === drag?.over);
+    }
+  }
+  inspect() {
+    const a = this.room.find(this.selected),
+      state = this.room.state;
+    const host = this.$('.free-inspect');
+    if (!a || !this.started) {
+      host.innerHTML = `<div class="free-tip">${icon('orbit', 26)}<div><strong>${tr('Sinab ko‘ring', 'Попробуйте')}</strong><p>${tips()[this.subject]}</p></div></div>`;
+      return;
+    }
+    const d = catalog[a.key],
+      param = d.param;
+    const links = [];
+    for (const b of state.items) {
+      const op = this.room.action(a, b);
+      if (op)
+        links.push(
+          `<button data-use="${b.id}">${op.verb} ${icon('arrow-right', 14)} ${label(b)}</button>`,
+        );
+    }
+    const connections = state.edges
+      .map(([i, j], n) =>
+        [i, j].includes(a.id)
+          ? `<button data-wire="${n}">${icon('x', 14)} ${label(this.room.find(i === a.id ? j : i))}</button>`
+          : '',
+      )
+      .join('');
+    const attached = a.target || state.items.some((b) => b.target === a.id);
+    const isMotion =
+      ['pendulum', 'spring'].includes(a.key) &&
+      mechanics(a, state.items) &&
+      this.view instanceof RoomView;
+    const related = shelves[this.subject]
+      .filter((key) => this.room.action(a, { key }) || this.room.action({ key }, a))
+      .slice(0, 4);
+    host.innerHTML = `<div class="bench-items">${state.items.map((b) => `<button data-pick="${b.id}" aria-pressed="${b === a}">${icon(catalog[b.key].icon, 15)}${label(b)}</button>`).join('')}</div>
+   <div class="free-detail">
+    <div><h2>${icon(d.icon)}${label(a)}</h2>
+    <div class="bench-values">${readout(a, state)
+      .map((line) => `<span>${escape(line)}</span>`)
+      .join('')}</div>
+    ${
+      param
+        ? `<label class="free-param">${tr(param.uz, param.ru)}<output>${a.value} ${param.unit}</output>
+    <input data-setting type="range" min="${param.min}" max="${param.max}" step="${param.step}" value="${a.value}"></label>`
+        : ''
+    }</div>
+    <div class="compatible">
+    ${a.key === 'switch' ? control('toggle', 'zap', a.on ? tr('Kalitni ochish', 'Разомкнуть') : tr('Kalitni yopish', 'Замкнуть')) : ''}
+    ${isMotion ? control('motion', 'play', tr('Tebratish', 'Запустить колебания')) : ''}
+    ${a.key === 'lens' && a.target ? control('enlarge', 'zoom-in', tr('Lupada ko‘rish', 'Под лупой')) : ''}
+    ${links.join('') || `<p>${tr('Mos buyumlar', 'Совместимы')} · ${related.map(name).join(', ')}</p>`}
+    ${connections}
+    ${attached ? control('disconnect', 'x', tr('Ajratish', 'Отсоединить')) : ''}
+    ${d.capacity ? control('empty', 'droplets', tr('Bo‘shatish', 'Опустошить')) : ''}
+    </div>
+    <div class="trial-tools">${control('save', 'notebook-pen', tr('Natijani yozish', 'Записать'))}${control('remove', 'rotate-ccw', tr('Javonga qaytarish', 'На полку'))}</div>
+   </div>`;
+    const picked = this.$('.bench-items [aria-pressed=true]');
+    if (picked)
+      picked.parentElement.scrollLeft = picked.offsetLeft - picked.parentElement.offsetLeft - 28;
+  }
+  add(key, point) {
+    const item = this.room.add(key, point);
+    if (!item)
+      return this.status(
+        tr('Stolda joy yetmadi. Biror buyumni javonga qaytaring.', 'Освободите место на столе.'),
+      );
+    this.selected = item.id;
+    this.refresh();
+    return item;
+  }
+  use(id, target) {
+    const a = this.room.find(id),
+      b = this.room.find(target);
+    const before = volume(b);
+    const error = this.room.use(id, target);
+    if (error) {
+      this.refresh(error);
+      return;
+    }
+    this.selected = a.id;
+    const reading = readout(a.target || catalog[a.key].group === 'circuit' ? a : b, this.room.state);
+    const amount = volume(b) - before;
+    this.refresh(
+      label(a) +
+        ' → ' +
+        label(b) +
+        ' · ' +
+        (Math.abs(amount) > 0.001
+          ? (amount > 0 ? '+' : '') + Number(amount.toFixed(2)) + ' ml · '
+          : '') +
+        reading.join(' · '),
+    );
+    if (amount && this.view.pour && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.view.pour(a, b, this.room.undoStack.at(-1));
+    }
+    if (a.key === 'lens') this.magnify(a);
+  }
+  click(e) {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled || this.hands?.suppress(e)) return;
+    const { cmd, stock, item, pick, use, wire } = btn.dataset;
+    if (cmd === 'prev' || cmd === 'next') return this.turn(cmd === 'next' ? 1 : -1);
+    if (cmd === 'help') return this.help();
+    if (cmd === 'book') return this.book();
+    if (!this.ready) return;
+    if (cmd === 'start') {
+      this.started = true;
+      this.refresh();
+      return;
+    }
+    if (!this.started) return;
+    if (stock) return this.add(stock);
+    if (item || pick) {
+      this.selected = Number(item || pick);
+      this.refresh();
+      return;
+    }
+    if (use) return this.use(this.selected, Number(use));
+    if (wire != null) this.room.change(this.selected, 'unwire', Number(wire));
+    else if (cmd === 'undo') this.room.undo();
+    else if (cmd === 'save') return this.save();
+    else if (cmd === 'enlarge') return this.magnify(this.room.find(this.selected));
+    else if (cmd === 'motion') return this.motion(btn);
+    else if (cmd) this.room.change(this.selected, cmd);
+    this.refresh();
+  }
+  motion(btn) {
+    if (this.frame) {
+      this.stop();
+      this.view.draw();
+      btn.innerHTML = icon('play') + tr('Tebratish', 'Запустить колебания');
+      return;
+    }
+    this.view.animateId = this.selected;
+    btn.innerHTML = icon('pause') + tr('To‘xtatish', 'Стоп');
+    let last = 0;
+    const tick = (now) => {
+      if (now - last > 33) {
+        this.view.draw();
+        last = now;
+      }
+      this.frame = requestAnimationFrame(tick);
+    };
+    this.frame = requestAnimationFrame(tick);
+  }
+  stop() {
+    if (!this.frame) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.view.animateId = null;
+  }
+  magnify(a) {
+    const model = this.room.find(a.target);
+    this.shell.showModal(
+      `<div class="modal"><h2>${label(model)} · ${a.value}×</h2><canvas class="specimen" width="640" height="640"></canvas><p>${readout(model, this.room.state).join(' · ')}</p><button data-close>${tr('Yopish', 'Закрыть')}</button></div>`,
+    );
+    const c = this.shell.modal.querySelector('canvas');
+    const draw = (pos) => specimen(c.getContext('2d'), model, this.images, a.value, pos);
+    draw();
+    c.onpointermove = (e) => {
+      const r = c.getBoundingClientRect();
+      draw(
+        [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(
+          (x) => 0.5 / a.value + x * (1 - 1 / a.value),
+        ),
+      );
+    };
+  }
+  help() {
+    this.shell.showModal(`<div class="modal"><h2>${subjectName(this.subject)} · ${title()}</h2>
+   <p>${tr('Buyumni javondan stolga sudrang yoki bosing. Bir buyumdan bir nechta oling. Miqdorni sozlang va boshqa buyum ustiga sudrang yoki pastdagi amalni tanlang.', 'Перетащите или нажмите на предмет на полке. Можно взять несколько одинаковых. Настройте значение и перенесите предмет на другой или выберите действие внизу.')}</p>
+   <p>${info()[this.subject]}</p><p>${tips()[this.subject]}</p>
+   <button data-close>${tr('Tushunarli', 'Понятно')}</button></div>`);
+  }
+  save() {
+    const state = this.room.state;
+    const rows = state.items.map((a) => label(a) + ' · ' + readout(a, state).join(' · '));
+    if (state.edges.length) rows.push(state.edges.map((pair) => pair.join(' ↔ ')).join(', '));
+    const entries = Storage.get(this.key, []);
+    entries.unshift({ date: Date.now(), rows });
+    const saved = Storage.set(this.key, entries.slice(0, 40));
+    this.status(
+      saved
+        ? tr('Natija ushbu fan daftariga yozildi.', 'Результат сохранён в журнал предмета.')
+        : tr('Saqlash uchun joy yo‘q.', 'Не удалось сохранить.'),
+    );
+  }
+  book() {
+    const entries = Storage.get(this.key, []);
+    this.shell
+      .showModal(`<div class="modal room-notes"><h2>${icon('notebook-pen')}${subjectName(this.subject)} · ${tr('Daftar', 'Журнал')}</h2>
+     <p>${tr('Shu brauzerda oxirgi 40 ta natija saqlanadi.', 'В браузере остаются 40 последних записей.')}</p>
+     ${entries.map((e, i) => `<details ${!i ? 'open' : ''}><summary>№ ${entries.length - i} · ${Storage.formatDate(e.date)}</summary><ul>${e.rows.map((row) => `<li>${escape(row)}</li>`).join('')}</ul></details>`).join('') || tr('Hozircha yozuv yo‘q.', 'Записей пока нет.')}
+     <button data-close>${tr('Yopish', 'Закрыть')}</button></div>`);
+  }
+  translate() {
+    this.dispose();
+    this.disposed = false;
+    this.mount();
+  }
+  dispose() {
+    this.pager?.disconnect();
+    this.disposed = true;
+    this.ready = false;
+    this.stop();
+    this.hands?.dispose();
+    this.hands = null;
+    this.view?.dispose();
+    this.view = null;
+    this.shell.hideModal();
+  }
+}

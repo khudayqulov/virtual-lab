@@ -17,7 +17,7 @@ const ease = (t) => {
   const u = clamp(t, 0, 1);
   return u * u * (3 - 2 * u);
 };
-function loose(r, m, a) {
+export function loose(r, m, a) {
   const g = part(r, a.key, 0, 0);
   const steel = m.steel,
     ink = solid(0x1c303f),

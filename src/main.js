@@ -3,7 +3,7 @@ import { Storage } from './core/Storage.js';
 import { labs, tr } from './core/Experiments.js';
 import { AppShell, icon, escape } from './ui/AppShell.js';
 import { TeacherPanel } from './ui/TeacherPanel.js';
-import { home, subjects, notebookKey } from './ui/Home.js';
+import { home, subjects, notebookKey, freeLink } from './ui/Home.js';
 let navigation = 0;
 
 const shell = new AppShell();
@@ -23,6 +23,7 @@ function catalog(tier, subject) {
           `<a class="${tier === id ? 'selected' : ''}" href="#/${path}${selected}">${t('tiers.' + id)}</a>`,
       )
       .join('')}</div>
+    <div class="room-links">${(subject ? [subject] : Object.keys(subjects)).map((k) => freeLink(k, true)).join('')}</div>
     <div class="catalog">${
       labs
         .filter((l) => (!subject || l.subject === subject) && (!tier || l.tiers.includes(tier)))
@@ -98,7 +99,7 @@ async function route(languageChange = false) {
   const url = new URL(location.hash.slice(1) || '/home', location.href);
   const [, page, code] = url.pathname.split('/');
   const tier = Object.keys(tiers).find((k) => tiers[k] === page);
-  const key = tier || page === 'lab' ? 'catalog' : page || 'home';
+  const key = tier || page === 'lab' || page === 'free' ? 'catalog' : page || 'home';
   document.body.classList.toggle('landing', key === 'home');
   document.title = 'VirtualLab';
   shell.renderNav(key);
@@ -118,6 +119,15 @@ async function route(languageChange = false) {
     case 'home':
       home(shell);
       break;
+    case 'free': {
+      if (!subject) return catalog(null, '');
+      app.textContent = tr('Laboratoriya tayyorlanmoqda…', 'Подготовка лаборатории…');
+      const { FreeLab } = await import('./ui/FreeLab.js');
+      if (current !== navigation) return;
+      active = new FreeLab(shell, subject);
+      active.mount();
+      break;
+    }
     case 'lab': {
       const lab = labs.find((l) => l.id === params.get('id'));
       if (!lab) return catalog(null, subject);

@@ -1,0 +1,364 @@
+import { catalog, shelves, name, label } from './Inventory.js';
+import { tr } from './Experiments.js';
+import { clamp } from './Desk.js';
+import { chemistry, volume, mass, acidity, composition, round } from './Mixture.js';
+
+const group = (a) => catalog[a.key].group;
+const attach = () => tr('Ulash', 'Соединить');
+const measure = () => tr('O‘lchash', 'Измерить');
+export const layerNames = () => [
+  tr('Teri', 'Кожа'),
+  tr('Mushaklar', 'Мышцы'),
+  tr('Ichki a’zolar', 'Органы'),
+  tr('Skelet', 'Скелет'),
+];
+export function biology(a) {
+  const { light = 400, moisture = 50, exercise = 0, climate = 22 } = a;
+  switch (a.key) {
+    case 'eye':
+      return {
+        value: round(2 + 5.5 / (1 + Math.sqrt(light / 150))),
+        unit: 'mm',
+        title: tr('Qorachiq', 'Зрачок'),
+        inputs: [light + ' lx'],
+      };
+    case 'leaf':
+      return {
+        value: round(
+          100 *
+            (light / (light + 1000)) *
+            Math.min(1, moisture / 70) *
+            Math.exp(-(((climate - 25) / 15) ** 2)),
+          1,
+        ),
+        unit: '%',
+        title: tr('Fotosintez indeksi', 'Индекс фотосинтеза'),
+        inputs: [light + ' lx', moisture + ' %', climate + ' °C'],
+      };
+    case 'heart':
+      return {
+        value: Math.round(70 + 1.05 * exercise),
+        unit: 'bpm',
+        title: tr('Puls', 'Пульс'),
+        inputs: [tr('Yuklama ', 'Нагрузка ') + exercise + ' %'],
+      };
+    case 'lungs':
+      return {
+        value: Math.round(14 + 0.24 * exercise),
+        unit: tr('marta/min', 'раз/мин'),
+        title: tr('Nafas', 'Дыхание'),
+        inputs: [tr('Yuklama ', 'Нагрузка ') + exercise + ' %'],
+      };
+    case 'frog':
+      return { value: layerNames()[a.value - 1], unit: '', title: tr('Qatlam', 'Слой'), inputs: [] };
+  }
+}
+function bioUse(a, b) {
+  if (group(b) !== 'models') return;
+  const allowed = {
+    light: ['leaf', 'eye'],
+    moisture: ['leaf'],
+    exercise: ['heart', 'lungs'],
+    climate: ['leaf'],
+  };
+  if (allowed[a.key]?.includes(b.key))
+    return {
+      verb: tr('Qo‘llash', 'Применить'),
+      run() {
+        b[a.key] = a.value;
+      },
+    };
+  if (a.key === 'monitor' || a.key === 'lens')
+    return {
+      verb: a.key === 'lens' ? tr('Ko‘rish', 'Рассмотреть') : measure(),
+      run() {
+        a.target = b.id;
+      },
+    };
+}
+
+export function mechanics(item, items) {
+  const weight = items.find((a) => a.key === 'weight' && a.target === item.id);
+  if (!weight) return null;
+  const kg = weight.value / 1000;
+  const pendulum = item.key === 'pendulum';
+  const period = 2 * Math.PI * Math.sqrt(pendulum ? item.value / 981 : kg / item.value);
+  const length = pendulum ? item.value : (981 * kg) / item.value;
+  return { weight, period, length };
+}
+export const pressure = (a) => 101.325 * (100 / a.value) * ((a.temp + 273.15) / 295.15);
+const degree = (edges, id) => edges.filter((pair) => pair.includes(id)).length;
+export function circuit(start, { items, edges }) {
+  const connected = new Set([start.id]);
+  for (const id of connected) {
+    for (const pair of edges) if (pair.includes(id)) for (const other of pair) connected.add(other);
+  }
+  const chain = items.filter((i) => connected.has(i.id));
+  const closed = chain.every((a) => degree(edges, a.id) === 2 && (a.key !== 'switch' || a.on));
+  const voltage = chain.reduce((sum, a) => sum + (a.key === 'battery' ? a.value : 0), 0);
+  const ohms = chain.reduce((sum, a) => sum + (['resistor', 'lamp'].includes(a.key) ? a.value : 0), 0);
+  const short = closed && voltage > 0 && !ohms;
+  const current = closed && ohms ? voltage / ohms : 0;
+  const drop =
+    start.key === 'battery'
+      ? start.value
+      : ['resistor', 'lamp'].includes(start.key)
+        ? current * start.value
+        : 0;
+  return { closed, voltage, ohms, short, current, drop };
+}
+
+function physical(a, b, state) {
+  if (group(a) === 'circuit' && group(b) === 'circuit')
+    return {
+      verb: attach(),
+      run() {
+        // Each edge occupies one terminal at both ends, allowing a two-part loop as well.
+        if ([a, b].some((i) => degree(state.edges, i.id) >= 2))
+          return tr(
+            'Ikkala kontakt band. Avval simni uzing.',
+            'Оба контакта заняты. Сначала отключите провод.',
+          );
+        state.edges.push([a.id, b.id]);
+      },
+    };
+  if (a.key === 'voltmeter' && ['lamp', 'battery', 'resistor'].includes(b.key))
+    return {
+      verb: measure(),
+      run() {
+        a.target = b.id;
+      },
+    };
+  if (b.key === 'piston') {
+    if (a.key === 'heater')
+      return {
+        verb: tr('Haroratni berish', 'Установить температуру'),
+        run() {
+          b.temp = a.value;
+        },
+      };
+    if (a.key === 'gauge')
+      return {
+        verb: measure(),
+        run() {
+          a.target = b.id;
+        },
+      };
+  }
+  if (['spring', 'pendulum'].includes(b.key)) {
+    if (a.key === 'weight')
+      return {
+        verb: tr('Osish', 'Подвесить'),
+        run() {
+          if (mechanics(b, state.items))
+            return tr('Bu yerda yuk bor. Avval uni ajrating.', 'Сначала снимите груз.');
+          a.target = b.id;
+        },
+      };
+    if (['timer', 'ruler'].includes(a.key))
+      return {
+        verb: measure(),
+        run() {
+          a.target = b.id;
+        },
+      };
+  }
+}
+const idle = () => tr('O‘lchash uchun asbobni mos obyektga olib boring.', 'Поднесите прибор к объекту.');
+function probe(a, b, s) {
+  if (!b) return idle();
+  switch (a.key) {
+    case 'ph':
+      return volume(b) ? 'pH ' + round(acidity(b)) : 'pH —';
+    case 'balance':
+      return '≈ ' + round(mass(b)) + ' g';
+    case 'thermometer':
+      return mass(b) ? round(b.temp, 1) + ' °C' : '— °C';
+    case 'gauge':
+      return round(pressure(b)) + ' kPa';
+    case 'voltmeter':
+      return round(circuit(b, s).drop, 3) + ' V';
+    case 'timer':
+    case 'ruler': {
+      const m = mechanics(b, s.items);
+      if (!m) return tr('Yuk osing.', 'Подвесьте груз.');
+      return a.key === 'timer'
+        ? round(a.value * m.period, 3) + ' s'
+        : (b.key === 'spring' ? 'Δx = ' : 'L = ') + round(m.length) + ' cm';
+    }
+    case 'lens':
+      return a.value + '×';
+    case 'monitor': {
+      const { title, value, unit } = biology(b);
+      return title + ' · ' + value + ' ' + unit;
+    }
+  }
+}
+export function readout(a, s) {
+  const target = s.items.find((i) => i.id === a.target);
+  const d = catalog[a.key];
+  const v = d.param ? [a.value + ' ' + d.param.unit] : [];
+  if (d.capacity) return composition(a);
+  if (d.formula) return [d.formula, ...v];
+  if (d.group === 'models') {
+    const { title, value, unit, inputs } = biology(a);
+    return [title + ' · ' + value + ' ' + unit, ...inputs];
+  }
+  if (d.group === 'circuit') {
+    const { current, closed, short, ohms, voltage, drop } = circuit(a, s);
+    const lines = [
+      short
+        ? tr('Qisqa tutashuv · himoya', 'Короткое замыкание · защита')
+        : closed
+          ? tr('Zanjir yopiq', 'Цепь замкнута')
+          : tr('Zanjir ochiq', 'Цепь разомкнута'),
+      round(current, 3) + ' A',
+      'Σ ' + voltage + ' V · ' + ohms + ' Ω',
+    ];
+    if (a.key === 'lamp') lines.push(round(current * drop) + ' W');
+    return lines;
+  }
+  if (a.key === 'weight')
+    return [
+      ...v,
+      target ? label(target) : tr('Shtativ yoki prujinaga osing.', 'Подвесьте к штативу или пружине.'),
+    ];
+  if (d.group === 'mechanics') {
+    const m = mechanics(a, s.items);
+    return m
+      ? [
+          label(m.weight) + ' · ' + m.weight.value + ' g',
+          'T = ' + round(m.period, 3) + ' s',
+          ...(a.key === 'spring' ? ['Δx = ' + round(m.length) + ' cm'] : []),
+        ]
+      : [...v, tr('Yuk osing.', 'Подвесьте груз.')];
+  }
+  if (a.key === 'piston') return [...v, a.temp + ' °C', round(pressure(a)) + ' kPa'];
+  if (a.key === 'filter')
+    return [
+      tr(
+        'Bo‘sh idishga o‘rnating va aralashmani unga quying.',
+        'Установите на приёмник и перелейте смесь.',
+      ),
+    ];
+  if (a.key === 'rod') return [tr('Suyuqlik ichida aylantiring.', 'Водите по кругу внутри сосуда.')];
+  if (['bath', 'heater'].includes(a.key) || d.group === 'factors') return v;
+  return [probe(a, target, s), ...(target ? [label(target)] : [])];
+}
+
+const spots = [0, -1.65, 1.65, -3.3, 3.3]
+  .flatMap((x) => [0, -1.92, 1.92].map((z) => ({ x, z })))
+  .sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
+export function bounded({ x, z }) {
+  return { x: clamp(x, -3.65, 3.65), z: clamp(z, -2.25, 2.25) };
+}
+const blank = () => ({ items: [], edges: [], next: 1 });
+export class Sandbox {
+  constructor(subject) {
+    this.subject = subject;
+    this.state = blank();
+    this.undoStack = [];
+  }
+  find(id) {
+    return this.state.items.find((a) => a.id === id);
+  }
+  spot(point, ignore) {
+    const free = (p) =>
+      this.state.items.every((a) => a.id === ignore || Math.hypot(p.x - a.x, p.z - a.z) > 1.06);
+    if (point && free(bounded(point))) return bounded(point);
+    const available = spots.filter(free);
+    if (point)
+      available.sort(
+        (a, b) => Math.hypot(a.x - point.x, a.z - point.z) - Math.hypot(b.x - point.x, b.z - point.z),
+      );
+    return available[0];
+  }
+  remember(previous) {
+    this.undoStack.push(previous);
+    if (this.undoStack.length > 60) this.undoStack.shift();
+  }
+  add(key, point) {
+    if (!shelves[this.subject].includes(key)) return;
+    const p = this.spot(point);
+    if (!p) return;
+    this.remember(structuredClone(this.state));
+    const a = {
+      id: this.state.next++,
+      key,
+      ...p,
+      value: catalog[key].param?.value,
+      temp: 22,
+      mix: {},
+      on: false,
+    };
+    this.state.items.push(a);
+    return a;
+  }
+  action(a, b) {
+    if (!a || !b || a === b) return;
+    return this.subject === 'chem'
+      ? chemistry(a, b)
+      : this.subject === 'phys'
+        ? physical(a, b, this.state)
+        : bioUse(a, b);
+  }
+  use(id, target) {
+    const a = this.find(id),
+      b = this.find(target);
+    const op = this.action(a, b);
+    if (!op) return tr('Bu juftlik ishlamaydi. Mos asbobni tanlang.', 'Эти предметы несовместимы.');
+    const before = structuredClone(this.state);
+    const error = op.run();
+    if (error) return error;
+    this.remember(before);
+  }
+  change(id, command, arg) {
+    const a = this.find(id);
+    if (!a && command !== 'clear') return;
+    const prev = structuredClone(this.state);
+    switch (command) {
+      case 'clear':
+        this.state = blank();
+        break;
+      case 'move': {
+        const p = this.spot(arg, id);
+        if (!p) return;
+        Object.assign(a, p);
+        break;
+      }
+      case 'set': {
+        const p = catalog[a.key].param;
+        if (!p || !Number.isFinite(arg)) return;
+        a.value = round(clamp(Math.round(arg / p.step) * p.step, p.min, p.max));
+        break;
+      }
+      case 'toggle':
+        if (a.key !== 'switch') return;
+        a.on = !a.on;
+        break;
+      case 'empty':
+        if (!catalog[a.key].capacity) return;
+        a.mix = {};
+        a.stirred = false;
+        a.temp = 22;
+        break;
+      case 'disconnect':
+      case 'remove':
+        this.state.edges = this.state.edges.filter((pair) => !pair.includes(id));
+        for (const item of this.state.items) if (item.target === id || item === a) delete item.target;
+        if (command === 'remove') this.state.items = this.state.items.filter((i) => i !== a);
+        break;
+      case 'unwire': {
+        if (!this.state.edges[arg]?.includes(id)) return;
+        this.state.edges.splice(arg, 1);
+        break;
+      }
+      default:
+        return;
+    }
+    this.remember(prev);
+  }
+  undo() {
+    if (this.undoStack.length) this.state = this.undoStack.pop();
+  }
+}
