@@ -671,3 +671,129 @@
     font-size: 8px;
   }
 }
+
+/* Water station for the subject room and water-based free practices. */
+.tap-pin {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  color: #b2ecff;
+  background: #07283bf2;
+  gap: 5px;
+  font-size: 12px;
+  border: 1px solid #68c7f4a6;
+  min-height: 31px;
+  border-radius: 18px;
+  padding: 6px 11px;
+  box-shadow: 0 3px 14px #00142452;
+}
+.tap-panel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px;
+  background: linear-gradient(110deg, #0b2a3e, #102336);
+  border-block: 1px solid #214157;
+}
+.viewer .tap-panel {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #234051;
+}
+.tap-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 9px;
+  color: #ace6ff;
+  font-size: 13px;
+}
+.tap-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tap-name output {
+  color: #e6faff;
+  font:
+    13px Mono,
+    monospace;
+  white-space: nowrap;
+}
+.tap-panel button {
+  min-height: 35px;
+  border-radius: 9px;
+  font-size: 13px;
+  padding: 7px 14px;
+}
+.tap-action {
+  color: #042635;
+  background: #8cdfff;
+  border-color: transparent;
+  font-weight: 650;
+}
+.tap-action:hover:not(:disabled) {
+  background: #b4edff;
+  color: #042635;
+}
+.tap-action[data-flow='on'],
+.tap-pin.running,
+.tap-pin.running:hover:not(:disabled) {
+  background: #b5ffea;
+  color: #002e28;
+  border-color: #b5ffea;
+}
+.tap-action:disabled {
+  opacity: 1;
+  background: #1c4859;
+  color: #a0e1fd;
+}
+@media (min-width: 781px) {
+  .free-lab:has(.tap-panel:not([hidden])) {
+    --bench-height: clamp(486px, calc(56vh + 52px), 718px);
+  }
+}
+@media (max-width: 790px) {
+  .tap-panel {
+    gap: 6px;
+    padding: 6px 9px;
+  }
+  .tap-name {
+    display: grid;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .tap-name svg {
+    display: none;
+  }
+  .tap-name output {
+    font-size: 11px;
+  }
+  .tap-panel button {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .tap-pin {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+  .free-scene:has(.tap-pin:not([hidden])) .free-hint {
+    left: 61%;
+    font-size: 12px;
+    padding: 10px;
+  }
+  .stage:has(.tap-pin:not([hidden])) .desk-hint {
+    left: 62%;
+    max-width: 52%;
+  }
+}
+@media (max-width: 370px) {
+  .tap-name output {
+    font-size: 10px;
+  }
+  .tap-panel button {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+}

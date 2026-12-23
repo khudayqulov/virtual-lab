@@ -295,7 +295,8 @@ function dilution(r, m) {
     const mix = k === 'stir' ? ease(f) : s.unmixed || diluted ? 0 : 1;
     const color = clear().lerp(c, q ? Math.pow(q / Math.max(q, q + water * mix), 0.76) : 0);
     const h = beaker.fill((q + water) / 500, color);
-    const measure = k === 'waterDose' ? ease(f) * s.params.waterDose : s.measured || 0;
+    const measure =
+      k === 'waterDose' ? (s.motion.tap ? f : ease(f)) * s.params.waterDose : s.measured || 0;
     cylinderGlass.fill((measure / 155) * (1 - diluted), clear());
     const tilt = k === 'dilute' ? ease(f * 3) * ease((1 - f) * 3) : 0;
     cylinderGlass.g.position.set(2 - 0.12 * tilt, 1.54 * tilt, 0.12 * tilt);
@@ -358,7 +359,7 @@ function filtration(r, m) {
     const tilt = k === 'decant' ? ease(f * 3.3) * ease((1 - f) * 3.3) : 0;
     left.g.position.set(-1.9 + 1.12 * tilt, 2.53 * tilt, 0);
     left.g.rotation.z = -1.34 * tilt;
-    const fill = (stage(s, 'water') * s.params.batch) / 250;
+    const fill = ((s.motion?.tap ? f : stage(s, 'water')) * s.params.batch) / 250;
     const level = left.fill(fill * (1 - transfer), clear().lerp(brown, 0.75 * stage(s, 'suspend')));
     const filtered = right.fill(
       fill * drain,

@@ -8,6 +8,7 @@ import { Sandbox, readout, mechanics } from '../core/Sandbox.js';
 import { volume } from '../core/Mixture.js';
 import { RoomView, PlanView } from '../graphics/RoomView.js';
 import { loadAtlas, specimen } from '../graphics/Specimens.js';
+import { RoomTap } from './RoomTap.js';
 import { RoomHands } from './RoomHands.js';
 
 const rooms = new Map();
@@ -29,8 +30,8 @@ const tips = () => ({
 });
 const info = () => ({
   chem: tr(
-    'Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
-    'Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
+    'Idishni kran ostiga olib boring va suvni oching. To‘lganda kran avtomatik yopiladi. Bo‘sh pipetkani idishga olib borib, suyuqlik torting. Keyin boshqa idishga quying. Filtr erimagan qoldiqni tutadi. pH modeli suyultirilgan kuchli kislota va ishqor uchun. Bu virtual mashq. Haqiqiy moddalar bilan faqat o‘qituvchi nazoratida ishlang.',
+    'Поставьте сосуд под кран и откройте воду. Полный сосуд автоматически остановит поток. Пустой пипеткой наберите жидкость из одного сосуда и перенесите в другой. Фильтр задерживает осадок. Модель pH рассчитана на разбавленные сильные кислоту и щёлочь. Реальные опыты проводите только с учителем.',
   ),
   phys: tr(
     'Har ulashda bitta sim qo‘shiladi. Har qurilmada ikki kontakt bor. Ikki qurilmali halqa uchun ularni ikki marta ulang. Batareyalar bir yo‘nalishda ketma-ket ulanadi. Yukni ipga yoki prujinaga osib, davrni o‘lchang.',
@@ -89,6 +90,7 @@ export class FreeLab {
     <section class="free-inspect"></section>
     </div></section>`;
     this.el = this.shell.app.firstElementChild;
+    this.tap = s === 'chem' ? new RoomTap(this) : null;
     this.el.onclick = (e) => this.click(e);
     this.el.oninput = (e) => this.input(e);
     this.el.onchange = (e) => {
@@ -114,6 +116,7 @@ export class FreeLab {
       if (this.subject === 'bio') this.images = await loadAtlas();
       if (this.el !== el || this.disposed) return;
       view = new RoomView(canvas);
+      view.hasTap = !!this.tap;
       this.view = view;
       await view.start(this.room.state, this.images);
     } catch (error) {
@@ -123,6 +126,7 @@ export class FreeLab {
       const newCanvas = canvas.cloneNode(false);
       canvas.replaceWith(newCanvas);
       view = new PlanView(newCanvas);
+      view.hasTap = !!this.tap;
       this.view = view;
       view.start(this.room.state, this.images);
     }
@@ -189,6 +193,7 @@ export class FreeLab {
     const { items } = this.room.state;
     if (!this.room.find(this.selected)) this.selected = items.at(-1)?.id;
     this.stop();
+    this.tap?.stop();
     this.$('.free-start').hidden = this.started;
     this.$('[data-cmd=start]').disabled = !this.ready;
     this.$('[data-cmd=undo]').disabled = !this.started || !this.room.undoStack.length;
@@ -205,11 +210,21 @@ export class FreeLab {
           `<button data-item="${a.id}" aria-pressed="${a.id === this.selected}" title="${label(a)}">${label(a)}</button>`,
       )
       .join('');
-    this.status(message);
+    this.status(
+      message ||
+        (this.tap && this.started && !this.room.docked
+          ? tr(
+              'Idishni kran ostiga sudrang yoki kran tugmasini bosing.',
+              'Перетащите сосуд под кран или нажмите кнопку крана.',
+            )
+          : null),
+    );
     this.inspect();
+    this.tap?.render();
     if (this.ready) this.view.sync(this.room.state, this.selected);
   }
   positions() {
+    this.tap?.controls.position(this.view);
     const drag = this.view.drag;
     for (const tag of this.el.querySelectorAll('[data-item]')) {
       const id = Number(tag.dataset.item),
@@ -262,7 +277,7 @@ export class FreeLab {
       .join('')}</div>
     ${
       param
-        ? `<label class="free-param">${tr(param.uz, param.ru)}<output>${a.value} ${param.unit}</output>
+        ? `<label class="free-param">${d.capacity && a.key !== 'pipette' ? tr('Quyish porsiyasi', 'Порция для переливания') : tr(param.uz, param.ru)}<output>${a.value} ${param.unit}</output>
     <input data-setting type="range" min="${param.min}" max="${param.max}" step="${param.step}" value="${a.value}"></label>`
         : ''
     }</div>
@@ -288,7 +303,14 @@ export class FreeLab {
         tr('Stolda joy yetmadi. Biror buyumni javonga qaytaring.', 'Освободите место на столе.'),
       );
     this.selected = item.id;
-    this.refresh();
+    this.refresh(
+      key === 'water'
+        ? tr(
+            'Suv shishasini idishga sudrang yoki idishni kran ostiga qo‘ying.',
+            'Перетащите бутылку воды к сосуду или поставьте его под кран.',
+          )
+        : null,
+    );
     return item;
   }
   use(id, target) {
@@ -322,6 +344,7 @@ export class FreeLab {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled || this.hands?.suppress(e)) return;
     const { cmd, stock, item, pick, use, wire } = btn.dataset;
+    if (this.tap?.flow) this.tap.finish();
     if (cmd === 'prev' || cmd === 'next') return this.turn(cmd === 'next' ? 1 : -1);
     if (cmd === 'help') return this.help();
     if (cmd === 'book') return this.book();
@@ -422,6 +445,7 @@ export class FreeLab {
     this.mount();
   }
   dispose() {
+    this.tap?.dispose();
     this.pager?.disconnect();
     this.disposed = true;
     this.ready = false;

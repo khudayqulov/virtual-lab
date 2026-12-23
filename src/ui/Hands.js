@@ -14,6 +14,8 @@ import {
   clamp,
 } from '../core/Desk.js';
 import { icon } from './AppShell.js';
+import { lessonTaps, outlet, atOutlet } from '../core/WaterTap.js';
+import { TapControls } from './TapControls.js';
 
 const title = (a) => tr(a.uz, a.ru);
 const instructions = () =>
@@ -108,6 +110,13 @@ export class Hands {
     const $ = (sel) => lab.$(sel);
     this.stage = $('.stage');
     this.tray = $('.worktray');
+    this.supply = lessonTaps[this.state.id];
+    if (this.supply)
+      this.tap = new TapControls(
+        this.stage,
+        () => this.valve(),
+        () => this.take(this.supply.key, this.getItem(this.supply.key)),
+      );
     this.canvas = lab.canvas;
     this.hint = $('.desk-hint');
     this.tip = $('.desk-tip');
@@ -166,11 +175,31 @@ export class Hands {
     this.hint.hidden = this.tip.hidden = true;
     if (!enabled) {
       this.abortDrag();
+      this.tap?.hide();
       return;
     }
     startDesk(s);
     const d = this.d;
     const count = this.keys.length;
+    if (this.tap) {
+      const { key, field } = this.supply;
+      const open = s.motion?.tap;
+      const docked = atOutlet(d.placed[key]);
+      const full =
+        s.id === 'dilution' ? !!s.measured : s.id === 'filtration' ? !!s.setup.water : !!s.filled;
+      const item = title(this.getItem(key));
+      this.tap.render({
+        docked,
+        open,
+        disabled: noTouch(s) && !open,
+        full: docked && full,
+        metered: true,
+        name: docked ? item : null,
+        limit: docked ? s.params[field] : null,
+        amount: full ? s.params[field] : 0,
+        place: item + tr(' → kran', ' → кран'),
+      });
+    }
     const help = needsPPE(s)
       ? tr('Avval himoya vositalarini tanlang.', 'Сначала выберите средства защиты.')
       : d.selected
@@ -195,6 +224,28 @@ export class Hands {
       this.tray.innerHTML = `<div class="desk-heading"><strong>${icon('layout-grid', 16)}${tr('Asboblar', 'Оснащение')}</strong><span role="status">${help}</span></div><div class="rack">${d.kit.map((a) => `<button data-item="${a.key}" title="${title(a)}" class="${d.placed[a.key] ? 'on-table' : ''}" aria-pressed="${d.selected === a.key}" ${noTouch(s) ? 'disabled' : ''}>${icon(a.icon, 21)}<span>${title(a)}</span></button>`).join('')}</div>`;
     }
     this.locate();
+  }
+  valve() {
+    if (!this.d || this.drag || !this.state.free) return;
+    const s = this.state,
+      { key, action } = this.supply;
+    if (s.motion?.tap) {
+      const { name, amount } = portion(s, action, s.motion.t);
+      if (s.setParams) s.setParams({ [name]: amount });
+      else s.params[name] = amount;
+      return this.lab.finishStep(action);
+    }
+    if (noTouch(s)) return;
+    if (!atOutlet(this.d.placed[key])) return this.take(key, outlet);
+    if (needsPPE(s))
+      return this.lab.shell.showToast(
+        tr('Avval himoya vositalarini tanlang.', 'Сначала выберите средства защиты.'),
+      );
+    if (!freeAction(s, action))
+      return this.lab.shell.showToast(
+        tr('Hajmni kamaytiring yoki yangi sinovni boshlang.', 'Уменьшите объём или начните новый опыт.'),
+      );
+    this.lab.act(action);
   }
   help(k) {
     const a = this.getItem(k),
@@ -245,6 +296,13 @@ export class Hands {
   }
   locate() {
     if (!this.d || !this.state.free || this.tray.hidden) return;
+    if (this.tap) {
+      this.tap.position(this.view, this.supply.height);
+      if (this.state.motion?.tap) {
+        const limit = this.state.params[this.supply.field];
+        this.tap.meter(limit * this.state.motion.t, limit);
+      }
+    }
     for (const a of this.d.kit) {
       const p = this.center(a),
         el = this.tray.querySelector('[data-item="' + a.key + '"]');
@@ -361,6 +419,12 @@ export class Hands {
     if (!this.d || this.drag || !e.isPrimary || e.button !== 0 || noTouch(this.state)) return;
     const btn = e.target.closest('[data-item]'),
       q = this.coords(e);
+    if (!btn && this.tap?.hit(e) && !atOutlet(this.d.placed[this.supply.key])) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.valve();
+      return;
+    }
     const raw = btn?.dataset.item || this.hit(q);
     let key = raw;
     const s = this.state;
@@ -441,6 +505,16 @@ export class Hands {
     this.hint.hidden = true;
     const h = (this.d.held ??= { key, progress: 0 });
     h.pos = onTable(a, q.x + drag.delta[0], q.z + drag.delta[1]);
+    h.tap = key === this.supply?.key && this.tap.hit(e);
+    if (h.tap) {
+      h.action = null;
+      h.over = null;
+      h.motion = null;
+      h.pos = outlet;
+      this.show(q, tr('Kran ostiga qo‘yish', 'Подставить под кран'));
+      this.draw();
+      return;
+    }
     const other = this.hit(q, key);
     const action = this.pair(key, other);
     if (special === 'disconnect') {
@@ -549,6 +623,7 @@ export class Hands {
       return this.lab.finishStep(drag.stretch);
     if (special === 'membrane') s.params.depth = drag.original.depth;
     if (special || !key || drag.linked || !q.inside || !h?.pos) return this.redraw();
+    if (key === this.supply?.key && this.tap.hit(e)) return this.take(key, outlet);
     if (h.action) {
       if (!d.placed[key]) put(s, this.getItem(key));
       d.selected = null;

@@ -3,6 +3,7 @@ import { audio } from '../core/AudioEngine.js';
 import { Storage } from '../core/Storage.js';
 import { t } from '../i18n/index.js';
 import { Renderer } from '../graphics/Renderer.js';
+import { usingTap } from '../core/WaterTap.js';
 import { freeAction, applyFree } from '../core/FreeMode.js';
 import { benches } from '../graphics/Benches.js';
 import { Pupil } from '../graphics/Pupil.js';
@@ -446,7 +447,8 @@ export class Laboratory {
     audio.play(['fill', 'burette', 'charge'].includes(key) ? 'pour' : key === 'dose' ? 'drop' : 'click');
     if (!a.duration || (key === 'indicator' && s.params.indicator === 'none'))
       return this.finishStep(key);
-    s.motion = { key, t: 0, duration: a.duration };
+    const tap = usingTap(s, key);
+    s.motion = { key, t: 0, duration: tap ? 4 : a.duration, tap };
     controls(this);
     this.refresh();
     if (matchMedia('(max-width:760px)').matches && this.canvas.getBoundingClientRect().top < 0)

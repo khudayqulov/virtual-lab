@@ -52,7 +52,12 @@ export class RoomHands {
       if (!el) return;
       const key = el.dataset.stock;
       const id = Number(el.dataset.item) || this.coords(e).over;
-      if (!key && !id) return;
+      if (!key && !id) {
+        if (ui.tap?.flow) ui.tap.finish();
+        else if (ui.tap?.controls.hit(e)) ui.tap.press();
+        return;
+      }
+      if (ui.tap?.flow) ui.tap.stop();
       const a = ui.room.find(id);
       this.hold = {
         id,
@@ -92,7 +97,8 @@ export class RoomHands {
     }
     h.moved = true;
     const { point, over } = this.coords(e, h.id);
-    const target = ui.room.find(over);
+    const tap = point && ui.tap && !ui.room.docked && ui.tap.controls.hit(e);
+    const target = !tap && ui.room.find(over);
     const source = ui.room.find(h.id) || { key: h.key, mix: {} };
     const op = target && ui.room.action(source, target);
     const stir = h.key === 'rod' && op;
@@ -104,9 +110,12 @@ export class RoomHands {
     this.ghost.style.left = h.x + 'px';
     this.ghost.style.top = h.y + 'px';
     this.ghost.textContent =
-      (op ? op.verb + ' → ' + label(target) : name(h.key)) +
-      (stir ? ' · ' + Math.floor(100 * h.progress) + '%' : '');
-    this.view.drag = point ? { ...bounded(point), id: h.id, over } : null;
+      (tap
+        ? name(h.key) + tr(' → Kran', ' → Кран')
+        : op
+          ? op.verb + ' → ' + label(target)
+          : name(h.key)) + (stir ? ' · ' + Math.floor(100 * h.progress) + '%' : '');
+    this.view.drag = point ? { ...bounded(point), id: h.id, over, tap } : null;
     if (!up) {
       if (!this.frame)
         this.frame = requestAnimationFrame(() => {
@@ -121,6 +130,7 @@ export class RoomHands {
       ui.refresh();
       return;
     }
+    if (tap) return ui.tap.dock(h.key, h.id);
     if (target && !op) {
       ui.refresh(
         tr(

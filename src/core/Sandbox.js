@@ -1,3 +1,4 @@
+import { outlet, atOutlet, vesselForTap, clearOfTap } from './WaterTap.js';
 import { catalog, shelves, name, label } from './Inventory.js';
 import { tr } from './Experiments.js';
 import { clamp } from './Desk.js';
@@ -264,6 +265,7 @@ export class Sandbox {
   }
   spot(point, ignore) {
     const free = (p) =>
+      (this.subject !== 'chem' || clearOfTap(p)) &&
       this.state.items.every((a) => a.id === ignore || Math.hypot(p.x - a.x, p.z - a.z) > 1.06);
     if (point && free(bounded(point))) return bounded(point);
     const available = spots.filter(free);
@@ -279,7 +281,10 @@ export class Sandbox {
   }
   add(key, point) {
     if (!shelves[this.subject].includes(key)) return;
-    const p = this.spot(point);
+    const p =
+      this.subject === 'chem' && atOutlet(point) && vesselForTap(key) && !this.docked
+        ? outlet
+        : this.spot(point);
     if (!p) return;
     this.remember(structuredClone(this.state));
     const a = {
@@ -293,6 +298,50 @@ export class Sandbox {
     };
     this.state.items.push(a);
     return a;
+  }
+  get docked() {
+    return this.subject === 'chem' ? this.state.items.find(atOutlet) : undefined;
+  }
+  dock(id) {
+    const a = this.find(id);
+    if (this.subject !== 'chem' || !a || !vesselForTap(a.key) || this.docked) return false;
+    this.remember(structuredClone(this.state));
+    Object.assign(a, outlet);
+    return true;
+  }
+  undock() {
+    const a = this.docked;
+    if (!a) return false;
+    const point = this.spot(undefined, a.id);
+    if (!point) return false;
+    this.remember(structuredClone(this.state));
+    Object.assign(a, point);
+    return true;
+  }
+  openTap() {
+    const a = this.docked;
+    if (!a) return;
+    const capacity = catalog[a.key].capacity;
+    if (volume(a) >= capacity - 1e-7) return;
+    const previous = structuredClone(this.state);
+    let running = true,
+      started = false;
+    return {
+      close() {
+        running = false;
+      },
+      // Keep the entire continuous pour as a single undo operation.
+      advance: (ml) => {
+        if (!running || this.docked !== a || !Number.isFinite(ml) || ml <= 0) return false;
+        const space = capacity - volume(a);
+        const value = Math.min(ml, space);
+        if (value <= 0 || chemistry({ key: 'water', value }, a).run()) return false;
+        if (!started) this.remember(previous);
+        started = true;
+        running = space - value > 1e-7;
+        return running;
+      },
+    };
   }
   action(a, b) {
     if (!a || !b || a === b) return;

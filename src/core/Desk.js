@@ -1,3 +1,4 @@
+import { lessonTaps, outlet, clearOfTap, usingTap } from './WaterTap.js';
 // Coordinates are measured in table space. Each item has a preferred spot for tap or keyboard placement.
 const item = (key, uz, ru, icon, x, z, r, h) => ({ key, uz, ru, icon, x, z, r, h });
 const cup = item('cup', 'Stakan', 'Стакан', 'beaker', 0, 0, 0.85, 1.8);
@@ -171,7 +172,7 @@ export function needs(s, key) {
   return pair ? pair.slice(0, 2) : required[s.id]?.[key] || [];
 }
 export function equipped(s, key) {
-  return !s.desk || needs(s, key).every((k) => position(s, k));
+  return !s.desk || usingTap(s, key) || needs(s, key).every((k) => position(s, k));
 }
 export function assembly(s, k) {
   const b = s.setup || {};
@@ -191,6 +192,10 @@ export function startDesk(s) {
   // Continuing after a lesson keeps the actual equipment in use on the bench.
   if (s.step || s.complete) for (const a of kit) placed[a.key] = { x: a.x, z: a.z };
   s.desk = { kit, placed, held: null, selected: null, version: 1 };
+  if (lessonTaps[s.id])
+    for (const a of kit) {
+      if (placed[a.key] && !clearOfTap(a, Math.min(0.96, a.r))) put(s, a);
+    }
 }
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export function onTable(a, x, z) {
@@ -205,9 +210,12 @@ export function position(s, k) {
 }
 export function put(s, a, point = a) {
   const d = s.desk;
+  const tap = lessonTaps[s.id];
+  if (tap?.key === a.key && point === outlet) return (d.placed[a.key] = { ...outlet });
   const p = onTable(a, point.x, point.z);
   // Preserve a user's drop point, moving it only as far as necessary to clear another base.
   const clear = (q) =>
+    (!tap || clearOfTap(q, Math.min(0.96, a.r))) &&
     d.kit.every((other) => {
       if (other.key === a.key || assembly(s, other.key) !== other.key) return true;
       const there = d.placed[other.key];

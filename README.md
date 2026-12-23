@@ -28,6 +28,10 @@ Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani bosh
 - [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 14 xil buyum bor. Elektr qismlarini bir-biriga sudrab sim ulang. Har qismning ikkita kontakti bor. Ikki qismdan halqa yasash uchun ularni ikki marta ulang. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
 - [Biologiya](https://khudayqulov.github.io/virtual-lab/#/free?subject=bio) javonida 11 xil buyum bor. Yorug‘likni barg va ko‘zga, jismoniy yuklamani yurak va o‘pkaga qo‘llang. Namlik va haroratning bargga ta’sirini solishtiring. Qurbaqa modelida qatlamni tanlang. Lupa bilan tasvirni kattalashtiring.
 
+**Suv krani**. Kimyo laboratoriyasida stakan, menzurka yoki probirkani ko‘k doira ustiga sudrang. Bo‘sh stol yonidagi **Stakan qo‘yish** tugmasi ham ishlaydi. **Suvni ochish** → kerakli hajmda **Suvni yopish** → **Olish**. Kran idish to‘lganda avtomatik yopiladi. Yana suv qo‘shish uchun yarim to‘lgan idishni kran ostiga qaytaring. **Ortga** suv quyishni bitta amal sifatida bekor qiladi. Javonda **Suv** shishasi ham bor. Uni ishlatishda porsiya idishdagi bo‘sh joyga sig‘ishi kerak.
+
+Suv ishlatiladigan tayyor mashqlarning erkin rejimida avval himoya vositalarini tanlang. Eritmani suyultirishda silindrni, filtrlash va «Natriy va suv» mashqlarida stakanni kran ostiga qo‘ying. Kran mashq uchun belgilangan hajmda yopiladi.
+
 Javondan bir buyumning bir nechta nusxasini olish mumkin. Har bir nusxaning raqami, parametrlari va joyi alohida. Telefonda javon ostidagi strelkalar bilan boshqa qatorlarni oching. Sudrash o‘rniga buyumni bosing va stol ostidagi tugma orqali amalni tanlang. **Ortga** oxirgi amalni bekor qiladi. **Tozalash** faqat joriy stolni bo‘shatadi. Boshqa fanga o‘tib qaytganda stol sahifa qayta yuklanguncha saqlanadi.
 
 **Natijani yozish** → **Daftar**. Har bir fan bo‘yicha oxirgi 40 ta yozuv joriy profil uchun shu brauzerda saqlanadi. Mehmon rejimida bir brauzerdagi mehmonlar umumiy daftardan foydalanadi.

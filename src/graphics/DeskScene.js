@@ -1,6 +1,8 @@
 import * as T from '../../lib/three.js';
 import { part, box, cylinder, mesh, mount, path, print, ring, solid } from './Glassware.js';
 import { vessel } from './Benches.js';
+import { faucet } from './Faucet.js';
+import { lessonTaps } from '../core/WaterTap.js';
 import { assembly, position, stirring, clamp } from '../core/Desk.js';
 
 const base = {
@@ -238,6 +240,8 @@ export class DeskScene {
       plane.rotation.x = -pi / 2;
       this.masks[a.key] = plane;
     }
+    const tap = lessonTaps[this.id];
+    if (tap) this.faucet = faucet(r, this.mat, tap.height);
     if (this.id === 'ohms-law') this.wire = cables(r);
     this.halo = ring(
       r,
@@ -264,6 +268,16 @@ export class DeskScene {
     const k = s.motion?.key,
       f = s.motion?.t || 0,
       held = d.held;
+    if (this.faucet) {
+      const filled = s.motion?.tap ? f * s.params[lessonTaps[this.id].field] : null;
+      const level =
+        this.id === 'dilution'
+          ? 0.084 + (filled / 155) * 1.8
+          : this.id === 'filtration'
+            ? 0.084 + (filled / 250) * 1.32
+            : 0.125 + filled * 0.00392;
+      this.faucet(filled == null ? null : level, 1, held?.tap);
+    }
     const cup = pos('cup'),
       dest = pos('receiver');
     const lift = (key) => (held?.key === key && held.pos ? 0.22 : 0);
@@ -282,6 +296,7 @@ export class DeskScene {
       if (key === 'filtrationStream') align(o, k === 'water' ? cup : dest, k === 'water' ? -1.9 : 0.65);
       if (key === 'dilutionStream')
         align(o, k === 'waterDose' ? pos('cylinder') : cup, k === 'waterDose' ? 2 : 0);
+      if (s.motion?.tap && ['dilutionStream', 'filtrationStream'].includes(key)) o.visible = false;
       if (key === 'funnel' && (s.setup.funnel || k === 'funnel')) align(o, dest, 0.65);
       if (key === 'cylinder' && k === 'dilute') align(o, cup);
       if (key === 'pipette' && ['sample', 'dispense'].includes(k)) {
@@ -349,7 +364,7 @@ export class DeskScene {
       }
       if (o.userData.lid) {
         const pouring =
-          (key === 'water' && ['water', 'waterDose', 'fill'].includes(k)) ||
+          (key === 'water' && !s.motion?.tap && ['water', 'waterDose', 'fill'].includes(k)) ||
           (key === 'acid' && k === 'fill') ||
           (key === 'base' && k === 'burette') ||
           (key === 'sand' && k === 'sand');

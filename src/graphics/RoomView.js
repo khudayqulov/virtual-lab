@@ -7,6 +7,7 @@ import { readout, circuit } from '../core/Sandbox.js';
 import { tint, volume } from '../core/Mixture.js';
 import { roomModel } from './RoomModels.js';
 import { specimen } from './Specimens.js';
+import { faucet, drawFlatTap } from './Faucet.js';
 
 function release(g, shared) {
   g.removeFromParent();
@@ -29,6 +30,7 @@ export class RoomView extends Renderer {
     this.shared = new Set(Object.values(m));
     this.mat = m;
     this.reflect = addStudio(this.scene, m, 0.06);
+    if (this.hasTap) this.faucet = faucet(this.scene, m);
     this.models = new Map();
     this.ray = new T.Raycaster();
     this.stream = cylinder(this.scene, solid(0x9adeff), 0.034, 1);
@@ -184,8 +186,16 @@ export class RoomView extends Renderer {
         motion.pivot.scale.y = a.key === 'spring' ? 1 + 0.126 * f : 1;
       }
     }
+    if (this.faucet) {
+      const vessel = this.filling;
+      const level = vessel
+        ? this.models.get(vessel.id)?.userData.fill(volume(vessel), tint(vessel))
+        : null;
+      this.faucet(level, this.spread, this.drag?.tap);
+    }
     if (this.pouring) this.positionPour();
-    if (!this.pouring && !this.drag && !this.animateId) this.reflect(this.gl, cam, 0.72);
+    if (!this.pouring && !this.drag && !this.animateId && !this.filling)
+      this.reflect(this.gl, cam, 0.72);
     if (this.fx.children.length) this.bloom.render();
     else this.gl.render(this.scene, cam);
     this.afterDraw?.();
@@ -292,6 +302,7 @@ export class PlanView {
     const c = this.ctx;
     c.fillStyle = '#263540';
     c.fillRect(0, 0, 1100, 680);
+    if (this.hasTap) drawFlatTap(c, this.project, !!this.filling, this.drag?.tap);
     const pos = (a) => {
       const [x, y] = this.project([a.x, 0.55, a.z]);
       return [x * 11, y * 6.8];

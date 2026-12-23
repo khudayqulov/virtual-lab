@@ -469,7 +469,7 @@ export function chemistry(objects, mat, titration) {
     const pouring = k === 'fill';
     const adding = k === 'dose';
     const indicator = k === 'indicator';
-    const fill = s.filled ? 1 : pouring ? clamp((f - 0.21) / 0.6) : 0;
+    const fill = s.filled ? 1 : s.motion?.tap ? f : pouring ? clamp((f - 0.21) / 0.6) : 0;
     const dose = adding
       ? clamp((f - 0.11) / 0.8) * Math.min(s.params.dose, 50 - s.volume)
       : s.pending || 0;
@@ -479,7 +479,7 @@ export function chemistry(objects, mat, titration) {
     const rim = titration ? 2.23 : 2.93;
     spout.visible = pouring && !s.desk;
     spout.position.set(0.38, rim + 2 * (1 - windowAt(f, 0.15, 0.85)), 0.23);
-    stream.visible = pouring && f > 0.15 && f < 0.85;
+    stream.visible = pouring && !s.motion?.tap && f > 0.15 && f < 0.85;
     const falling = clamp((f - 0.15) / 0.06);
     const dy = (rim - top) * falling;
     stream.position.set(0.38, rim - dy * 0.5, 0.23);
