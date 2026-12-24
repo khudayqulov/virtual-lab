@@ -28,6 +28,14 @@ Bosh sahifa → fan kartasi ostidagi **Erkin laboratoriya** → **Tajribani bosh
 - [Fizika](https://khudayqulov.github.io/virtual-lab/#/free?subject=phys) javonida 15 xil buyum bor. **Sim** ikki mustaqil uchga ega. Batareya va lampochkani joylashtirib, ikkita sim bilan to‘liq halqa hosil qiling. Bir stolda bir nechta zanjir, mayatnik, prujina va gazli porshen bilan ishlash mumkin.
 - [Biologiya](https://khudayqulov.github.io/virtual-lab/#/free?subject=bio) javonida 11 xil buyum bor. Yorug‘likni barg va ko‘zga, jismoniy yuklamani yurak va o‘pkaga qo‘llang. Namlik va haroratning bargga ta’sirini solishtiring. Qurbaqa modelida qatlamni tanlang. Lupa bilan tasvirni kattalashtiring.
 
+### 3D xonada yurish va buyum olish
+
+1. Polga bosing yoki **W A S D** bilan yuring. Telefonda pastki chapdagi joystikni torting. Ekranni surib atrofga qarang. **← →** bilan buriling, **E** bilan markazdagi nishonga ta’sir qiling. **Esc** yurishni to‘xtatadi.
+2. **Javon** belgisiga tegsangiz, o‘quvchi stolni aylanib javon oldiga boradi. Eshikni bosing yoki dastasini yon tomonga suring. Buyumga tegsangiz, virtual qo‘l uni oladi. Bir safarda bitta buyum tashiladi. **Qaytarish** uni joyiga qaytaradi.
+3. **Ish stoli** belgisiga teging yoki o‘zingiz yuring. Stol yuzasidagi bo‘sh joyni tanlang. Xuddi shu usulda javondan qo‘shimcha buyumlar olib keling.
+4. **Stolda ishlash** orqali asboblar bilan yaqindan ishlang. **3D xona** orqali xonaga qayting. Shu sahifada stol bilan xona o‘rtasida o‘tganingizda asboblar, suyuqliklar va simlar saqlanadi.
+5. Yuqoridagi karnay ovozni boshqaradi. Qadamlar, eshiklar, buyumlarni olish va qo‘yish, suv, sim va kalit tovushlari lokal WAV fayllaridan ijro etiladi. WebGL 2 ishlamasa, tajribani ikki o‘lchamli stol ko‘rinishida bajarish mumkin.
+
 ### Sichqoncha yoki barmoq bilan boshqarish
 
 1. To‘la idishni yoki javondagi shishani ushlab, ikkinchi idish ustiga olib boring. Nishon nomi va hajm ko‘rinadi.

@@ -96,8 +96,12 @@ export class RoomHands {
     );
   }
   event(e) {
-    if (!this.ui.started || !e.isPrimary || this.ui.tap?.controls.busy) return;
+    if (this.ui.walk?.active || !this.ui.started || !e.isPrimary || this.ui.tap?.controls.busy) return;
     const ui = this.ui;
+    if (this.hold && e.pointerId === this.hold.pointer && e.type === 'pointermove') {
+      const r = this.scene.getBoundingClientRect();
+      this.view.pointer = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    } else this.view.pointer = null;
     if (this.board?.event(e)) return;
     if (e.type === 'pointerdown') {
       if (this.hold || e.button !== 0) return;
@@ -142,7 +146,10 @@ export class RoomHands {
         this.hold = null;
         if (h.el.tagName === 'CANVAS') {
           ui.selected = h.id;
-          if (h.key === 'switch') ui.room.change(h.id, 'toggle');
+          if (h.key === 'switch') {
+            ui.room.change(h.id, 'toggle');
+            ui.foley.play('click');
+          }
 
           ui.refresh();
         }
@@ -150,6 +157,7 @@ export class RoomHands {
       return;
     }
     if (!h.moved) {
+      ui.foley.play('lift');
       ui.stop();
       this.view.stopPour?.();
       this.ghost = document.createElement('span');
@@ -280,6 +288,7 @@ export class RoomHands {
     if (target) ui.use(h.id, target.id);
     else {
       ui.room.change(h.id, 'move', point);
+      ui.foley.place(h.key);
       ui.selected = h.id;
       ui.refresh();
     }
@@ -327,7 +336,10 @@ export class RoomHands {
       this.cleanup();
       ui.selected = h.id;
       if (lever) {
-        if (value !== !!source.on) ui.room.change(h.id, 'toggle');
+        if (value !== !!source.on) {
+          ui.room.change(h.id, 'toggle');
+          ui.foley.play('click');
+        }
       } else if (!motion && value !== source.value) ui.room.change(h.id, 'set', value);
       ui.refresh();
       if (motion && Math.abs(stroke) > 0.04) ui.motion(ui.$('[data-cmd=motion]'), stroke);
@@ -367,6 +379,7 @@ export class RoomHands {
     return e.detail > 0 && this.dragged;
   }
   cleanup() {
+    this.view.pointer = null;
     this.pour.stop(this.hold);
     this.hold = null;
     this.ghost?.remove();

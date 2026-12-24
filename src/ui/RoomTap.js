@@ -26,7 +26,7 @@ export class RoomTap {
     return this.room.state.items.find((a) => vesselForTap(a.key));
   }
   render() {
-    if (!this.ui.started || !this.ui.ready) {
+    if (this.ui.walk?.active || !this.ui.started || !this.ui.ready) {
       this.controls.hide();
       return;
     }
@@ -65,6 +65,7 @@ export class RoomTap {
     const a = this.room.docked;
     if (!a) return ui.refresh(tr('Stolda joy bo‘shating.', 'Освободите место на столе.'));
     ui.selected = a.id;
+    ui.foley.place(a.key);
     if (a.filtered)
       return ui.refresh(tr('Yuvishdan oldin filtrni oling.', 'Снимите фильтр перед промывкой.'));
     ui.refresh(
@@ -110,6 +111,7 @@ export class RoomTap {
       );
       return;
     }
+    ui.foley.liquid(true);
     const wash = action === 'wash';
     ui.refresh(
       wash
@@ -131,6 +133,7 @@ export class RoomTap {
         ui.view.draw();
       },
       finish: (done) => {
+        ui.foley.liquid(false);
         for (const p of panels) p.inert = false;
         ui.view.sink = null;
         if (!done || this.room.docked !== a) return ui.refresh();
@@ -172,6 +175,7 @@ export class RoomTap {
     );
     this.ui.view.filling = a;
     this.flow = flow;
+    this.ui.foley.liquid(true);
     this.render();
     const capacity = catalog[a.key].capacity;
     const showVolume = this.waterMeter(a);
@@ -197,6 +201,7 @@ export class RoomTap {
   stop() {
     if (!this.flow) return;
     cancelAnimationFrame(this.frame);
+    this.ui.foley.liquid(false);
     this.flow.close();
     this.flow = null;
     this.ui.view.filling = null;

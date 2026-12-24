@@ -412,6 +412,7 @@ export class WireBoard {
                   : tr('Ulash uchun qo‘yib yuboring', 'Отпустите для подключения'))
               : looseTip(),
       );
+      if (this.view.walk) hands.paint();
       this.draw();
       return true;
     }
@@ -444,6 +445,7 @@ export class WireBoard {
   commit(h) {
     const lead = this.room.wire(h.ends, h.id);
     if (!lead) return this.ui.refresh(sameContact());
+    this.ui.foley.play('click');
     const a = this.room.find(lead.ends[h.index].id || lead.ends[1 - h.index].id);
     if (a) this.ui.selected = a.id;
     const lines = a && readout(a, this.room.state);

@@ -87,8 +87,10 @@ export function roomModel(g, m, a, state, images) {
       h = dry ? 0.85 : 1.22;
     const b = vessel(g, m, 0, 0.407, h, d.formula?.split(' ')[0] || 'H₂O');
     const color = d.tint || '#6fc8ff';
-    if (dry) cylinder(g, solid(color), 0.368, 0.51, 0, 0.34, 0);
-    else {
+    if (dry) {
+      b.fill(0, new T.Color(color));
+      cylinder(g, solid(color), 0.368, 0.51, 0, 0.34, 0);
+    } else {
       g.userData.stockFill = (f) => b.fill(f, new T.Color(color));
       g.userData.stockFill(0.73);
     }

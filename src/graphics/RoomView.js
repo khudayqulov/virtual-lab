@@ -149,7 +149,8 @@ export class RoomView extends Renderer {
     }
   }
   draw() {
-    if (this.disposed || !this.models) return;
+    if (this.preparing || this.disposed || !this.models) return;
+    if (this.walk?.active) return this.walk.draw();
     const cam = this.camera;
     cam.position.set(0, 11.4, 10.2);
     cam.lookAt(0, 0.72, 0);
@@ -225,6 +226,7 @@ export class RoomView extends Renderer {
       this.reflect(this.gl, cam, 0.72);
     if (this.fx.children.length) this.bloom.render();
     else this.gl.render(this.scene, cam);
+    if (this.pointer) this.walk?.lab.bench.draw(this.gl, this.pointer, this.canvas);
     this.afterDraw?.();
   }
   clearManual() {

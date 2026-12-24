@@ -13,6 +13,9 @@ import { RoomTap } from './RoomTap.js';
 import { device, connected } from '../core/Wiring.js';
 import { RoomHands } from './RoomHands.js';
 
+import { WalkLab } from './WalkLab.js';
+import { LabFoley } from '../core/LabFoley.js';
+
 const rooms = new Map();
 const title = () => tr('Erkin laboratoriya', 'Свободная лаборатория');
 const subjectName = (k) => t('common.' + k);
@@ -60,6 +63,7 @@ export class FreeLab {
   }
   mount() {
     const s = this.subject;
+    this.foley = new LabFoley();
     this.shell.app.innerHTML = `<section class="free-lab" data-subject="${s}">
     <div class="free-heading"><div><a href="#/catalog?subject=${s}">${icon('arrow-left', 16)}${tr('Tajribalar', 'Опыты')}</a><h1>${title()}</h1></div>
     <nav aria-label="${tr('Fanlar', 'Предметы')}">${Object.keys(subjects)
@@ -77,7 +81,7 @@ export class FreeLab {
     </aside>
     <section class="free-bench">
      <div class="bench-bar"><strong>${icon('move-3d', 18)}${subjectName(s)}</strong>
-     <div>${control('undo', 'rotate-ccw', tr('Ortga', 'Отменить'))}${control('clear', 'trash-2', tr('Tozalash', 'Очистить'))}${control('book', 'notebook-pen', tr('Daftar', 'Журнал'))}${control('help', 'book-open', tr('Yordam', 'Помощь'), true)}</div></div>
+     <div><button data-cmd="walk" hidden></button>${control('undo', 'rotate-ccw', tr('Ortga', 'Отменить'))}${control('clear', 'trash-2', tr('Tozalash', 'Очистить'))}${control('book', 'notebook-pen', tr('Daftar', 'Журнал'))}${control('help', 'book-open', tr('Yordam', 'Помощь'), true)}</div></div>
      <div class="free-scene">
        <canvas aria-label="${subjectName(s)}"></canvas><div class="object-tags"></div>
        <div class="free-start">
@@ -120,6 +124,7 @@ export class FreeLab {
       if (this.subject === 'bio') this.images = await loadAtlas();
       if (this.el !== el || this.disposed) return;
       view = new RoomView(canvas);
+      view.preparing = true;
       view.hasTap = !!this.tap;
       this.view = view;
       await view.start(this.room.state, this.images);
@@ -139,6 +144,23 @@ export class FreeLab {
     this.hands = new RoomHands(this);
     view.afterDraw = () => this.positions();
     this.refresh();
+    if (view instanceof RoomView) {
+      try {
+        this.walk = new WalkLab(this);
+        view.preparing = false;
+        this.walk.mode(this.inRoom ?? true);
+        if (this.started) this.foley.enable();
+      } catch (error) {
+        view.preparing = false;
+        console.warn('3D room', error);
+        this.walk?.dispose();
+        this.walk = null;
+        view.walk = null;
+        this.el.classList.remove('walking');
+        this.$('[data-cmd=walk]').hidden = true;
+        this.refresh();
+      }
+    }
     this.$('canvas').dataset.ready = 'true';
   }
   drawStock() {
@@ -330,6 +352,7 @@ export class FreeLab {
     if (box.textContent !== text) box.textContent = text;
   }
   positions() {
+    if (this.walk?.active) return;
     this.tap?.controls.position(this.view);
     this.hands?.board?.draw();
     if (this.subject === 'phys' && this.started) this.meters();
@@ -435,6 +458,7 @@ export class FreeLab {
       return this.status(
         tr('Stolda joy yetmadi. Biror buyumni javonga qaytaring.', 'Освободите место на столе.'),
       );
+    this.foley.place(key);
     if (key === 'wire') {
       this.refresh(
         tr(
@@ -487,7 +511,7 @@ export class FreeLab {
     }
   }
   click(e) {
-    if (e.target.closest('.wire-board')) return;
+    if (e.target.closest('.walk-hud,.wire-board')) return;
     if (this.tap?.controls.busy || this.hands?.hold) return;
     const btn = e.target.closest('button');
     if (!btn || btn.disabled || this.hands?.suppress(e)) return;
@@ -499,10 +523,14 @@ export class FreeLab {
     if (!this.ready) return;
     if (cmd === 'start') {
       this.started = true;
+      this.foley.enable();
+      if (this.walk) return this.walk.mode(this.walk.active);
       this.refresh();
       return;
     }
     if (!this.started) return;
+    if (cmd === 'walk') return this.walk?.mode(!this.walk.active);
+    if (cmd === 'toggle') this.foley.play('click');
     if (cmd === 'dock') return this.tap.dock(this.room.find(this.selected).key, this.selected);
     if (stock) return this.add(stock);
     if (item || pick) {
@@ -603,8 +631,12 @@ export class FreeLab {
     this.mount();
   }
   dispose() {
+    this.inRoom = this.walk?.active;
+    this.walk?.dispose();
+    this.walk = null;
     this.hands?.dispose();
     this.tap?.dispose();
+    this.foley?.dispose();
     this.pager?.disconnect();
     this.disposed = true;
     this.ready = false;

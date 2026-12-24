@@ -128,7 +128,9 @@ export class Renderer {
     this.width = w;
     this.height = h;
     this.camera.aspect = w / h;
-    const dpr = Math.min(window.devicePixelRatio, 1.65, Math.sqrt(1650000 / (w * h)));
+    const moving = this.walk?.active && this.walk.low;
+    const budget = moving ? 235000 : this.walk?.active ? 1070000 : 1650000;
+    const dpr = Math.min(window.devicePixelRatio, 1.65, Math.sqrt(budget / (w * h)));
     this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false);
     this.bloom?.resize(this.canvas.width, this.canvas.height);
     this.draw();

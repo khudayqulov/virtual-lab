@@ -87,6 +87,7 @@ export class RoomPour {
     const dt = p.tilt > 0 && h.tilt > 0 ? Math.max(0, now - h.lastTime) / 1000 : 0;
     h.lastTime = now;
     p.step(h.tilt, dt);
+    this.ui.foley.liquid(!!p.stream && !p.dry && !p.done);
     const amount = number(p.amount) + ' ' + p.unit;
     const prompt = p.draw
       ? tr('↑ Tortib oling', '↑ Наберите')
@@ -144,6 +145,7 @@ export class RoomPour {
   }
   wash(h, x, y, up) {
     const w = h.washing;
+    this.ui.foley.liquid(!up);
     if (up) {
       const done = w.turn >= 1;
       if (done) this.ui.room.change(h.id, 'wash');
@@ -225,6 +227,7 @@ export class RoomPour {
   }
   stop(h) {
     if (!h) return;
+    this.ui.foley.liquid(false);
     cancelAnimationFrame(h.loop);
     h.loop = null;
     if (h.washing) {
